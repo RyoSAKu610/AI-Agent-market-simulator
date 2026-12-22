@@ -7,7 +7,8 @@
 // think and travel through the 時層鳥居, and the 万世時計 drives day and night.
 //
 // Flags: ?debug (no rAF; window.__step(seconds)) · ?tau=0.5 (pin the palette) ·
-//        ?speed=N (economy speed) · ?at=<placeId> (start facing a place)
+//        ?speed=N (economy speed) · ?at=<placeId> (start facing a place) ·
+//        ?rain=1|0 (weather) · ?hanabi=1 (fireworks out of season)
 // Nothing is written to localStorage; the explorer's saves are never touched.
 
 import { loadWorld } from '../../zipangu/js/data.js';
@@ -26,6 +27,9 @@ import { headline, pickHeadline, SHEET_TITLE } from './news.js';
 import { buildDistrict, emptyLive } from './buildings.js';
 import { torii as makeTorii, SP, oval } from './kit.js';
 import { createSky } from './sky.js';
+import { createEdoscape } from './edoscape.js';
+import { createEdoStreet } from './edostreet.js';
+import { materialsAt, writeMaterials, skyGrade, shadowAt } from './materials.js';
 import { createLife } from './life.js';
 import { createResidents } from './residents.js';
 
@@ -35,6 +39,7 @@ const PIN = q.has('tau') ? ((Number(q.get('tau')) % 1) + 1) % 1 : null;
 const SPEED = q.has('speed') ? Math.max(0, Number(q.get('speed')) || 0) : 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const START_AT = q.get('at');
+const HANABI = q.get('hanabi') === '1';                      // ?hanabi=1 lets the 両国 fireworks go up out of season
 const RAIN = q.has('rain') ? Number(q.get('rain')) : null;     // ?rain=1 forces a shower, ?rain=0 stops them
 
 const stage = document.getElementById('stage');
@@ -77,7 +82,8 @@ const worldG = el('g', {}, scene);
 // crisp highlights (water glints, splash rims) sit above the ink-wobble filter, unblended
 const glowL = el('g', { class: 'glow' }, svg);
 const glowWorld = el('g', {}, glowL);
-const sky = createSky(skyL, el('g', {}, glowL), defs);
+const sky = createSky(skyL, el('g', {}, skyL), defs);
+const edoscape = createEdoscape(skyL, el('g', {}, glowL), defs, layout, { hanabi: HANABI });
 // rain: fine slanted strokes over everything (not ink-wobbled), pooled
 const rainL = el('g', { class: 'rain', style: 'pointer-events:none' }, svg);
 // all the drops are one path: one attribute write per frame, however hard it rains
@@ -88,22 +94,27 @@ let wetLocal = 0;
 
 // the globe: a paper disc, the building line, the kerb, faint strata in the earth
 const globe = el('g', {}, worldG);
-el('circle', { r: f(R - 21), fill: PAPER, stroke: 'currentColor', 'stroke-width': SP }, globe);
+el('circle', { r: f(R), class: 'm-road' }, globe);
+el('circle', { r: f(R - 21), class: 'm-earth', stroke: 'currentColor', 'stroke-width': SP }, globe);
 el('circle', { r: f(R - 24), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.55 }, globe);
 el('circle', { r: f(R), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.8 }, globe);
 for (const [dr, w, dash] of [[70, 0.45, '2 7'], [130, 0.4, '1 9'], [210, 0.35, '3 14']]) el('circle', { r: f(R - dr), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * w, 'stroke-dasharray': dash, opacity: 0.5 }, globe);
 const ringG = el('g', {}, worldG);
+const quayL = el('g', {}, ringG);
 const placesL = el('g', {}, ringG);
+const shadeL = el('g', {}, ringG);
 // water highlights sit just above the buildings and below the people, so whoever stands in
 // front of a splash hides it; puddles lie on the street under the walkers' feet
 const hiRing = el('g', { class: 'hi', style: 'pointer-events:none' }, ringG);
 const groundL = el('g', {}, ringG);
 const walkersL = el('g', {}, ringG);
 const lifeL = el('g', {}, ringG);
+const frontL = el('g', {}, ringG);           // willows and boats, nearer than the street
 const fxL = el('g', {}, ringG);              // townsfolk decor, money and goods in flight
 const glowRing = el('g', {}, glowWorld);
 const placeGlowL = el('g', {}, glowRing);
 const walkerGlowL = el('g', {}, glowRing);
+const street = createEdoStreet({ back: quayL, front: frontL, shadeLayer: shadeL, glow: glowRing, layout, R });
 
 // ------------------------------------------------------------------ places and their buildings
 const places = [];
@@ -118,15 +129,19 @@ for (const entry of layout.places) {
     const rnd = seeded(Math.floor(hash01(entry.id, 'place') * 2147483646) + 1);
     const at = u => `rotate(${f((u / R) * 57.29578)}) translate(0 ${f(-R)})`;
     groundFor(pg, entry, rnd);
-    const waterSpans = [], blossoms = [], fireflies = [];
+    const waterSpans = [], blossoms = [], fireflies = [], built = [];
     for (const d of entry.districts) {
         const u = d.s - entry.s0;
         const g = el('g', { transform: at(u), 'data-district': d.id }, pg);
         const gl = el('g', { transform: at(u) }, pgl);
         const hl = el('g', { transform: at(u) }, phl);
+        built.push({ d, g });
+        const nw = live.windows.length, nl = live.lanterns.length;
         const before = { waters: live.waters.length, blossoms: live.blossoms.length, fireflies: live.fireflies.length };
         const drnd = seeded(d.seed);
         buildDistrict(d, { g, gl, hl, rnd: drnd, pick: arr => arr[Math.floor(drnd() * arr.length)], live, W });
+        for (const w of live.windows.slice(nw)) w.at = d.s;
+        for (const l of live.lanterns.slice(nl)) l.at = d.s;
         // the exact extent of each piece of water, in the place's frame (koi swim and jump only there)
         for (const sf of live.waters.slice(before.waters)) waterSpans.push([u + sf.x0 + 6, u + sf.x1 - 6]);
         // building space → place space (for petals and fireflies)
@@ -148,12 +163,13 @@ for (const entry of layout.places) {
     };
     const life = createLife(lg, pgl, entry, W, R, { seed: Math.floor(hash01(entry.id, 'life') * 1e6) + 1, waterSpans, blossoms, fireflies, touch });
     const tints = [...pg.querySelectorAll('[data-tint]')].map(n => [n, n.getAttribute('data-tint')]);
-    places.push({ entry, g: pg, gl: pgl, hl: phl, lg, live, life, gate, tints, lastInk: -1, shown: true, pinkT: -1 });
+    places.push({ entry, g: pg, gl: pgl, hl: phl, lg, live, life, gate, tints, lastInk: -1, shown: true, pinkT: -1, built });
 }
 
 // what lies under each place, drawn once its buildings are known: a well shaft under every
 // well, the bed of every river and pond, a cellar with jars under storehouses
 function groundAfter(pg, entry, live, rnd) {
+    if (entry.family === 'edo') return;            // Edo stands on its quay (edostreet.js), not on cut-away earth
     const ringPt = (u, r) => { const a = u / R; return [Math.sin(a) * r, -Math.cos(a) * r]; };
     const ink = [], tone = [];
     for (const s of live.wellsAbs) {
@@ -182,6 +198,7 @@ function groundAfter(pg, entry, live, rnd) {
 
 // street paving and a little of each place's ground, so the globe visibly turns
 function groundFor(pg, entry, rnd) {
+    if (entry.family === 'edo') return [];
     const ticks = [], under = [];
     const span = entry.s1 - entry.s0;
     const ringPt = (u, r) => { const a = u / R; return [Math.sin(a) * r, -Math.cos(a) * r]; };
@@ -317,6 +334,14 @@ function resize() {
     const fy0 = Math.max(0, GY - 330), fy1 = VH;
     for (const [k, v] of [['x', 0], ['y', fy0], ['width', VW], ['height', fy1 - fy0]]) filterEl.setAttribute(k, f(v));
     sky.resize(VW, VH, GY, skyTop);
+    edoscape.resize(VW, VH, GY);
+    if (street && !street.ready) {
+        street.ready = true;
+        const edo = places.filter(p => p.entry.family === 'edo');
+        street.reflect(edo.flatMap(p => p.built));
+        const lamps = edo.flatMap(p => [...p.live.windows.filter(w => w.cx !== undefined && w.cy > -100 && w.n.getAttribute('d')).map(w => ({ s: w.at + w.cx, w: 4.4, red: false, get lit() { return w.lit; } })), ...p.live.lanterns.map(l => ({ s: l.at + l.x, w: 2.6, red: true, get lit() { return l.litV; } }))]);
+        street.setLamps(() => lamps);
+    }
     half = Math.asin(Math.min(1, (VW / 2 + 90) / R)) * R + 60;
     render();
 }
@@ -399,7 +424,7 @@ setTimeout(() => hint(false), 10000);
 for (const ev of ['pointerdown', 'keydown', 'wheel']) card.addEventListener(ev, () => hint(false), { passive: true });
 
 // ------------------------------------------------------------------ the frame
-let T = 0, P = legible(warm(palette(PIN ?? tauOf(eco.clock)))), tau = 0;
+let T = 0, P = skyGrade(legible(warm(palette(PIN ?? tauOf(eco.clock))))), tau = 0, lastMat = '';
 const visiblePlaces = new Set();
 let headlineT = 0;
 const sinceDuskOf = x => (x - 0.75 + 1) % 1;
@@ -476,15 +501,16 @@ function frame(t, dt, stepSim = true) {
     if (!drag.moved && Math.abs(vel) > 1) { view += vel * dt; vel *= Math.exp(-2.6 * dt); if (Math.abs(vel) < 4) vel = 0; }
     view = ((view % LEN) + LEN) % LEN;
     tau = PIN ?? tauOf(eco.clock);
-    P = legible(warm(palette(tau)));
+    P = skyGrade(legible(warm(palette(tau))), town.weather.rain || 0);
     applyPalette(svg, P);
+    const mk = [...P.paper, ...P.ink, P.sunset * 100, P.lamp * 100, (town.weather.rain || 0) * 50].map(v => Math.round(v)).join();
+    if (mk !== lastMat) { lastMat = mk; writeMaterials(svg, materialsAt(P)); svg.style.setProperty('--sun', f(shadowAt(tau).k * (1 - P.inkT) * (1 - clamp((town.weather.rain || 0) * 2, 0, 1)))); }
     card.style.setProperty('--ink', rgb(P.ink));
     card.style.setProperty('--paper', rgb(P.paper));
     wind.step(t);
     const deg = -(view / R) * 57.29578;
     ringG.setAttribute('transform', `rotate(${f(deg)})`);
     glowRing.setAttribute('transform', `rotate(${f(deg)})`);
-    sky.draw(tau, t, dt, P, wind.value, P.night, view);
     // weather from the world's calendar (or the ?rain flag)
     const T0 = eco.time, sk0 = eco.clock.sekkiIndex, d0 = Math.floor(T0);
     const sekkiOf = d => ((sk0 + (d - d0)) % 24 + 24) % 24;
@@ -492,6 +518,11 @@ function frame(t, dt, stepSim = true) {
     wetLocal = RAIN === null ? wetness(T0, sekkiOf, 1) : clamp(wetLocal + (rain > 0 ? dt * 0.25 : -dt * 0.02), 0, 1);
     town.weather.rain = rain; town.weather.wet = wetLocal;
     drawRain(rain, dt);
+    const inEdo = edoscape.presence(view);
+    sky.draw(tau, t, dt, P, wind.value, P.night, view, { rain, far: 1 - inEdo });
+    // 川開き: the season of the 両国 fireworks, 小満 to 処暑
+    edoscape.draw(tau, t, dt, P, view, { rain, summer: sk0 >= 7 && sk0 <= 13, wind: wind.value });
+    street.update(t, dt, P, wind.value, view, half, tau, edoscape.flashLit, rain);
     let best = null, bestD = Infinity;
     visiblePlaces.clear();
     for (const pl of places) {

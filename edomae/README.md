@@ -7,6 +7,10 @@
 
 - **同じ世界・同じ暮らし** — 世界データと自律経済は `zipangu/` のものを読むだけ（書き換えず、保存もしません）。
   住人は商い、考え、旅に出るときは時層鳥居まで歩いてくぐり、着いた先の鳥居から歩いて出てきます。
+- **江戸の町並み** — 瓦・漆喰・黒漆喰・板・石を素材ごとの色で塗り分け、手前に石垣の堀と舟と柳、奥に裏通り・火の見櫓・
+  江戸城の富士見櫓・富士を重ねました。地球を回すと奥ほどゆっくり動きます。朝夕は空と水が焼け、夜は窓の灯りが堀に崩れて映り、
+  雨の日は凧と洗濯物が引っ込みます。江戸城に天守はありません（1657年に焼けて以後は建てられなかったため）。
+  花火は炭の橙だけの和火で、川開きの季節の夜に上がります。
 - **銭が手から手へ** — 住人が商うと、店先の主人とのあいだで銭さし・小判（江戸）、貨幣や紙幣、切符（銀河鉄道）などが
   弧を描いて渡り、品物が返ってきて、二人が礼をします。浮かぶ金額は経済の実際の数字です（蛍銭など、その土地の通貨で）。
   桜の森では値をつけないので、礼だけが交わされます。
@@ -18,7 +22,8 @@
 
 動かし方：`python3 -m http.server` をリポジトリの根で起動して `/edomae/` を開きます。
 確認用のURLフラグ：`?debug`（`window.__step(秒)` で1/60秒ずつ進める）、`?tau=0.5`（時刻の色を固定）、
-`?speed=N`（経済の速さ）、`?at=<placeId>`（その時片から始める）。
+`?speed=N`（経済の速さ）、`?at=<placeId>`（その時片から始める）、
+`?rain=1|0`（雨を固定）、`?hanabi=1`（季節外れでも花火を上げる）。
 
 **つぎに**：薄い時片（月の都・イーハトーヴ・昭和・夢十夜回廊・縄文）の暮らしをもっと描く／住人の連れの鳥と蝶を描く／
 雨と雪／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
@@ -32,6 +37,10 @@ richest.
 - **Same world, same life.** It only reads `zipangu/`'s world data and autonomous economy (it never writes
   to them or saves anything). Residents trade and think, and travel by walking to their place's time-gate
   and stepping through it.
+- **The town of Edo.** Tile, white and black plaster, timber and stone each have their own colour. A stone quay
+  with boats and willows stands in front; back streets, fire towers, Edo castle's Fujimi turret and Mount Fuji
+  recede behind, moving more slowly the further off they are. The castle has no great keep, because it burned in
+  1657 and was never rebuilt. Fireworks are the charcoal orange of the time, on nights in the river season.
 - **Money changing hands.** When a resident trades, strung coins or gold (Edo), coins and notes later, a
   green ticket on the Galaxy Railway and so on travel hand to hand with the keeper; the goods come back,
   both bow, and the economy's real amount floats up in the local currency. The cherry forest asks no
@@ -45,7 +54,7 @@ richest.
   Railway crosses the night sky.
 
 Run it: serve the repository root (`python3 -m http.server`) and open `/edomae/`. Flags: `?debug`,
-`?tau=0.5`, `?speed=N`, `?at=<placeId>`. Checks: `bash edomae/tools/check.sh`.
+`?tau=0.5`, `?speed=N`, `?at=<placeId>`, `?rain=1|0`, `?hanabi=1` (fireworks out of season). Checks: `bash edomae/tools/check.sh`.
 
 **Next:** more everyday life in the thinner places (the Moon, Ihatov, Shōwa, the Ten Nights, Jōmon);
 draw the residents' bird and butterfly companions; rain and snow; confirm 60 fps on a GPU-backed device

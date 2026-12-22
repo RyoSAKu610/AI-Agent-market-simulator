@@ -17,6 +17,12 @@ export const P = (g, d, w = SP) => { const n = pen(g, w); n.setAttribute('d', d)
 export const S = (g, d, w = SP) => { const n = shape(g, w); n.setAttribute('d', d); return n; };
 export const B = (g, d) => { const n = blot(g); n.setAttribute('d', d); return n; };
 export const C = (g, d, colour, w = SP) => el('path', { d, fill: colour, stroke: 'currentColor', 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'data-tint': colour }, g);
+/** A shape filled with a material (see materials.js), outlined in ink. */
+export const M = (g, d, mat, w = SP) => el('path', { d, class: 'm-' + mat, stroke: 'currentColor', 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+/** The same without an outline. */
+export const F = (g, d, mat) => el('path', { d, class: 'm-' + mat }, g);
+/** Shade under an eave or in a corner; stronger in the sun. */
+export const shade = (g, d) => el('path', { d, class: 'shade' }, g);
 export const G = parent => el('g', {}, parent);
 export const rect = (x0, y0, x1, y1) => `M${f(x0)} ${f(y0)} L${f(x1)} ${f(y0)} L${f(x1)} ${f(y1)} L${f(x0)} ${f(y1)}Z`;
 // a wall edge that bows a hair, so nothing is ruler-straight
@@ -34,10 +40,10 @@ export function text(g, x, y, s, size, { vertical = false, weight = 600, anchor 
 // ------------------------------------------------------------------ roofs
 
 /** Tiled roof seen from the street: sweeping eave, round tile ends, tile channels to the ridge, rafter ends, stacked ridge. */
-export function tileRoof(g, { x0, x1, eave, ridge, inset, tile = 5.4, sori = 2.6, depth = 2.4, oni = true, rafters = true, fill = null }) {
+export function tileRoof(g, { x0, x1, eave, ridge, inset, tile = 5.4, sori = 2.6, depth = 2.4, oni = true, rafters = true, fill = null, mat = 'tile' }) {
     const cx = (x0 + x1) / 2, half = (x1 - x0) / 2;
     const eaveY = x => eave - sori * Math.pow(Math.abs(x - cx) / half, 2.2);
-    const body = fill ? C(g, '', fill) : S(g, '');
+    const body = fill ? C(g, '', fill) : M(g, '', mat);
     body.setAttribute('d', `M${f(x0)} ${f(eaveY(x0))} Q${f(cx)} ${f(eave + sori * 0.6)} ${f(x1)} ${f(eaveY(x1))} L${f(x1 - inset)} ${f(ridge)} L${f(x0 + inset)} ${f(ridge)}Z`);
     const ch = [], ends = [];
     for (let x = x0 + tile * 0.8; x < x1 - tile * 0.4; x += tile) {
@@ -46,8 +52,17 @@ export function tileRoof(g, { x0, x1, eave, ridge, inset, tile = 5.4, sori = 2.6
         ch.push(`M${f(x)} ${f(ey - 1.4)} Q${f(lerp(x, top, 0.5) + (t - 0.5) * 2)} ${f(lerp(ey, ridge, 0.55))} ${f(top)} ${f(ridge + 1)}`);
         ends.push(oval(x, ey, 1.25, 1.25));
     }
-    P(g, ch.join(' '), SP * 0.48);
-    S(g, ends.join(' '), SP * 0.5);
+    // the courses of 桟瓦: each row a chain of shallow waves, closer together toward the ridge
+    const rows = Math.max(2, Math.min(7, Math.round((eave - ridge) / 5.2))), wave = [];
+    for (let r = 1; r < rows; r++) {
+        const v = 1 - Math.pow(1 - r / rows, 1.15), a = lerp(x0, x0 + inset, v), b = lerp(x1, x1 - inset, v), n = Math.round((x1 - x0) / tile), sx = (b - a) / n;
+        const yAt = x => lerp(eaveY(lerp(x0, x1, (x - a) / (b - a))), ridge, v);
+        wave.push(`M${f(a)} ${f(yAt(a))}`);
+        for (let i = 1; i <= n; i++) { const x = a + sx * i; wave.push(`Q${f(x - sx / 2)} ${f(yAt(x - sx / 2) + 1.5)} ${f(x)} ${f(yAt(x))}`); }
+    }
+    P(g, wave.join(' '), SP * 0.34).setAttribute('opacity', '0.7');
+    P(g, ch.join(' '), SP * 0.42);
+    M(g, ends.join(' '), 'tileD', SP * 0.45);
     P(g, `M${f(x0 + 1)} ${f(eaveY(x0) + depth)} Q${f(cx)} ${f(eave + sori * 0.6 + depth)} ${f(x1 - 1)} ${f(eaveY(x1) + depth)}`, SP * 0.7);
     if (rafters) {
         const r = [];
@@ -55,11 +70,11 @@ export function tileRoof(g, { x0, x1, eave, ridge, inset, tile = 5.4, sori = 2.6
         P(g, r.join(' '), SP * 0.55);
     }
     const rx0 = x0 + inset - 4, rx1 = x1 - inset + 4;
-    S(g, `M${f(rx0)} ${f(ridge - 5)} Q${f(cx)} ${f(ridge - 5.6)} ${f(rx1)} ${f(ridge - 5)} L${f(rx1)} ${f(ridge + 0.5)} L${f(rx0)} ${f(ridge + 0.5)}Z`, SP * 0.9);
+    M(g, `M${f(rx0)} ${f(ridge - 5)} Q${f(cx)} ${f(ridge - 5.6)} ${f(rx1)} ${f(ridge - 5)} L${f(rx1)} ${f(ridge + 0.5)} L${f(rx0)} ${f(ridge + 0.5)}Z`, 'tileD', SP * 0.9);
     P(g, `M${f(rx0)} ${f(ridge - 2.4)} L${f(rx1)} ${f(ridge - 2.4)}`, SP * 0.45);
     if (oni) [rx0, rx1].forEach((x, i) => {
         const s = i ? 1 : -1;
-        S(g, `M${f(x)} ${f(ridge + 0.5)} L${f(x)} ${f(ridge - 6)} Q${f(x + s * 0.5)} ${f(ridge - 10.6)} ${f(x + s * 4.4)} ${f(ridge - 11.4)} Q${f(x + s * 6.2)} ${f(ridge - 8.6)} ${f(x + s * 4.8)} ${f(ridge - 5.8)} L${f(x + s * 4.8)} ${f(ridge + 0.5)}Z`, SP * 0.8);
+        M(g, `M${f(x)} ${f(ridge + 0.5)} L${f(x)} ${f(ridge - 6)} Q${f(x + s * 0.5)} ${f(ridge - 10.6)} ${f(x + s * 4.4)} ${f(ridge - 11.4)} Q${f(x + s * 6.2)} ${f(ridge - 8.6)} ${f(x + s * 4.8)} ${f(ridge - 5.8)} L${f(x + s * 4.8)} ${f(ridge + 0.5)}Z`, 'tileD', SP * 0.8);
     });
     return body;
 }
@@ -72,7 +87,7 @@ export function hisashi(g, x0, x1, y, drop = 9, opts = {}) {
 /** Thatched roof: a heavy mound with combed straw lines and a ridge cap. */
 export function thatchRoof(g, { x0, x1, eave, ridge, inset = 18, round = 0.4, cap = true, rnd }) {
     const cx = (x0 + x1) / 2;
-    S(g, `M${f(x0)} ${f(eave)} Q${f(x0 + inset * round)} ${f(lerp(eave, ridge, 0.55))} ${f(x0 + inset)} ${f(ridge)} L${f(x1 - inset)} ${f(ridge)} Q${f(x1 - inset * round)} ${f(lerp(eave, ridge, 0.55))} ${f(x1)} ${f(eave)} Q${f(cx)} ${f(eave + 2.4)} ${f(x0)} ${f(eave)}Z`, SP * 1.05);
+    M(g, `M${f(x0)} ${f(eave)} Q${f(x0 + inset * round)} ${f(lerp(eave, ridge, 0.55))} ${f(x0 + inset)} ${f(ridge)} L${f(x1 - inset)} ${f(ridge)} Q${f(x1 - inset * round)} ${f(lerp(eave, ridge, 0.55))} ${f(x1)} ${f(eave)} Q${f(cx)} ${f(eave + 2.4)} ${f(x0)} ${f(eave)}Z`, 'straw', SP * 1.05);
     const d = [];
     for (let x = x0 + 4; x < x1 - 3; x += 3.6) {
         const t = (x - x0) / (x1 - x0), top = lerp(x0 + inset, x1 - inset, t) + (rnd ? rnd(-0.8, 0.8) : 0);
@@ -93,7 +108,7 @@ export function thatchRoof(g, { x0, x1, eave, ridge, inset = 18, round = 0.4, ca
 /** Sen-bon kōshi: fine slats with a rhythm (every fourth full height), rails top and bottom. */
 export function koshi(g, x0, x1, y0, y1, { gap = 2.3 } = {}) {
     const top = y0 + (y1 - y0) * 0.16;
-    S(g, rect(x0, y0, x1, y1), SP * 0.85);
+    M(g, rect(x0, y0, x1, y1), 'wood', SP * 0.85);
     const d = [`M${f(x0)} ${f(top)} L${f(x1)} ${f(top)}`, `M${f(x0)} ${f(y1 - 3)} L${f(x1)} ${f(y1 - 3)}`];
     let k = 0;
     for (let x = x0 + gap; x < x1 - 0.5; x += gap, k++) {
@@ -105,7 +120,7 @@ export function koshi(g, x0, x1, y0, y1, { gap = 2.3 } = {}) {
 
 /** Plaster window with fat bars (mushiko-mado). */
 export function mushiko(g, x0, y0, x1, y1) {
-    S(g, `M${f(x0 + 3)} ${f(y0)} L${f(x1 - 3)} ${f(y0)} Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + 3)} L${f(x1)} ${f(y1 - 3)} Q${f(x1)} ${f(y1)} ${f(x1 - 3)} ${f(y1)} L${f(x0 + 3)} ${f(y1)} Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - 3)} L${f(x0)} ${f(y0 + 3)} Q${f(x0)} ${f(y0)} ${f(x0 + 3)} ${f(y0)}Z`);
+    P(g, `M${f(x0 + 3)} ${f(y0)} L${f(x1 - 3)} ${f(y0)} Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + 3)} L${f(x1)} ${f(y1 - 3)} Q${f(x1)} ${f(y1)} ${f(x1 - 3)} ${f(y1)} L${f(x0 + 3)} ${f(y1)} Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - 3)} L${f(x0)} ${f(y0 + 3)} Q${f(x0)} ${f(y0)} ${f(x0 + 3)} ${f(y0)}Z`);
     const d = [];
     for (let x = x0 + 4; x < x1 - 3; x += 5) d.push(`M${f(x)} ${f(y0 + 2.4)} Q${f(x - 0.6)} ${f((y0 + y1) / 2)} ${f(x)} ${f(y1 - 2.4)} M${f(x + 2.4)} ${f(y0 + 2.4)} Q${f(x + 1.8)} ${f((y0 + y1) / 2)} ${f(x + 2.4)} ${f(y1 - 2.4)}`);
     P(g, d.join(' '), SP * 0.5);
@@ -170,12 +185,13 @@ export function asagao(g, x) {
 // ------------------------------------------------------------------ things that live
 
 /** Noren: cloth panels on a rod, blown by the wind; taken in after hours. */
-export function noren(g, x0, x1, y, len, panels, label, { colour = '#34507a', open = [0.27, 0.86], light = '#f3ead6', rnd = Math.random } = {}) {
+export function noren(g, x0, x1, y, len, panels, label, { colour = '#34507a', open = [0.27, 0.86], light = '#f3ead6', rnd = Math.random, mark = '' } = {}) {
     const grp = G(g);
     P(grp, `M${f(x0 - 2)} ${f(y)} L${f(x1 + 2)} ${f(y)}`, SP * 1.2);
     const w = (x1 - x0) / panels;
     const cloth = Array.from({ length: panels }, (_, i) => ({ x: x0 + i * w, w: w - 0.8, n: C(grp, '', colour, SP * 0.75), p: pendulum(22, 3.2), ph: rnd() * 6 }));
     const lbl = label ? text(grp, (x0 + x1) / 2, y + len * 0.5, label, Math.min(len * 0.42, w * 0.9), { weight: 700, fill: light, fit: label.length > 3 ? (x1 - x0) * 0.8 : 0 }) : null;
+    const mk = mark ? el('path', { d: mark, fill: light, 'fill-rule': 'evenodd' }, grp) : null;
     let show = -1;
     return {
         grp, colour,
@@ -193,6 +209,7 @@ export function noren(g, x0, x1, y, len, panels, label, { colour = '#34507a', op
                 c.n.setAttribute('d', `M${f(c.x)} ${f(y)} L${f(c.x + c.w)} ${f(y)} Q${f(c.x + c.w + s * 0.4)} ${f(y + len * 0.6)} ${f(c.x + c.w + s + flt)} ${f(y + len)} L${f(c.x + s + flt)} ${f(y + len - 0.6)} Q${f(c.x + s * 0.4)} ${f(y + len * 0.6)} ${f(c.x)} ${f(y)}Z`);
                 sw += s;
             }
+            if (mk) mk.setAttribute('transform', `translate(${f((x0 + x1) / 2 + sw / cloth.length * 0.5)} ${f(y + len * 0.44)})`);
             if (lbl) lbl.setAttribute('transform', `translate(${f(sw / cloth.length * 0.6)} 0)`);
         },
         poke() { for (const c of cloth) c.p.kick(2.4 + Math.random() * 2); }
@@ -322,11 +339,27 @@ export function pine(g, x, h, rnd) {
     P(g, trunk, SP * 1.1);
     for (const [dx, dy, w] of [[-8, -h * 0.62, 16], [10, -h * 0.78, 14], [0, -h * 0.98, 18], [-12, -h * 0.84, 10]]) {
         const cx = x + dx + rnd(-1, 1), cy = dy;
-        S(g, `M${f(cx - w)} ${f(cy)} Q${f(cx - w * 0.6)} ${f(cy - 6)} ${f(cx)} ${f(cy - 6.4)} Q${f(cx + w * 0.7)} ${f(cy - 6)} ${f(cx + w)} ${f(cy)} Q${f(cx)} ${f(cy + 2)} ${f(cx - w)} ${f(cy)}Z`, SP * 0.8);
+        M(g, `M${f(cx - w)} ${f(cy)} Q${f(cx - w * 0.6)} ${f(cy - 6)} ${f(cx)} ${f(cy - 6.4)} Q${f(cx + w * 0.7)} ${f(cy - 6)} ${f(cx + w)} ${f(cy)} Q${f(cx)} ${f(cy + 2)} ${f(cx - w)} ${f(cy)}Z`, 'pine', SP * 0.8);
         const n = [];
         for (let i = -w + 3; i < w - 2; i += 2.6) n.push(`M${f(cx + i)} ${f(cy - 0.6)} l${f(rnd(-0.6, 0.6))} -3`);
         P(g, n.join(' '), SP * 0.35);
     }
+}
+
+/** 杉: a cedar of the shrine grove, dark tiers on a straight trunk. */
+export function cedar(g, x, h, rnd) {
+    M(g, `M${f(x - 3.4)} 0 L${f(x - 1.4)} ${f(-h * 0.9)} L${f(x + 1.4)} ${f(-h * 0.9)} L${f(x + 3.4)} 0Z`, 'woodD', SP * 0.8);
+    // one ragged spire: short boughs that droop at the tip, darker strokes where they overlap
+    const L = [], Rr = [], inner = [], n = 13;
+    for (let i = 0; i <= n; i++) {
+        const v = i / n, y = -h * (0.26 + 0.7 * v), w = h * 0.105 * Math.pow(1 - v, 0.72) + 1.2;
+        for (const [side, arr] of [[-1, L], [1, Rr]]) { const k = w * rnd(0.82, 1.15); arr.push([x + side * k, y + 3.4, x + side * k * 0.6, y - 2.6]); }
+        if (i < n) for (let k = 0; k < 3; k++) { const a = rnd(-0.62, 0.62) * w; inner.push(`M${f(x + a - 3)} ${f(y + rnd(-3, 2))} q3 -2.6 6.4 0.8`); }
+    }
+    const up = L.map(p => `L${f(p[0])} ${f(p[1])} Q${f(p[2])} ${f(p[1] - 1)} ${f(p[2])} ${f(p[3])}`).join(' ');
+    const down = Rr.reverse().map(p => `L${f(p[2])} ${f(p[3])} Q${f(p[2])} ${f(p[1] - 1)} ${f(p[0])} ${f(p[1])}`).join(' ');
+    M(g, `M${f(x)} ${f(-h * 0.25)} ${up} L${f(x)} ${f(-h)} ${down}Z`, 'pine', SP * 0.7);
+    P(g, inner.join(' '), SP * 0.4);
 }
 
 export function blossomTree(g, x, h, rnd, { colour = '#e8a8bd', count = 70 } = {}) {
@@ -353,7 +386,7 @@ export function roundTree(g, x, h, rnd, { leaves = true } = {}) {
     const r = h * 0.3, cy = -h * 0.72;
     const pts = [];
     for (let i = 0; i <= 36; i++) { const a = (i / 36) * Math.PI * 2; const rr = r + 1.4 * Math.sin(a * 7 + x); pts.push([x + rr * Math.cos(a), cy + rr * 0.86 * Math.sin(a)]); }
-    S(g, 'M' + pts.map(pt).join('L') + 'Z', SP * 0.8);
+    M(g, 'M' + pts.map(pt).join('L') + 'Z', 'leaf', SP * 0.8);
     if (leaves) { const d = []; for (let i = 0; i < 16; i++) { const a = rnd(0, 6.28), dd = rnd(0, r * 0.8); d.push(`M${f(x + Math.cos(a) * dd)} ${f(cy + Math.sin(a) * dd * 0.8)} q1.2 -1 2.4 0`); } P(g, d.join(' '), SP * 0.4); }
 }
 
@@ -368,12 +401,12 @@ export function bamboo(g, x, h, rnd) {
 }
 
 export function barrel(g, x, w = 9, h = 10) {
-    S(g, `M${f(x - w / 2)} 0 Q${f(x - w / 2 - 1.2)} ${f(-h / 2)} ${f(x - w / 2)} ${f(-h)} L${f(x + w / 2)} ${f(-h)} Q${f(x + w / 2 + 1.2)} ${f(-h / 2)} ${f(x + w / 2)} 0Z`, SP * 0.8);
+    M(g, `M${f(x - w / 2)} 0 Q${f(x - w / 2 - 1.2)} ${f(-h / 2)} ${f(x - w / 2)} ${f(-h)} L${f(x + w / 2)} ${f(-h)} Q${f(x + w / 2 + 1.2)} ${f(-h / 2)} ${f(x + w / 2)} 0Z`, 'wood', SP * 0.8);
     P(g, `M${f(x - w / 2 - 0.4)} ${f(-h * 0.3)} Q${f(x)} ${f(-h * 0.24)} ${f(x + w / 2 + 0.4)} ${f(-h * 0.3)} M${f(x - w / 2 - 0.4)} ${f(-h * 0.72)} Q${f(x)} ${f(-h * 0.66)} ${f(x + w / 2 + 0.4)} ${f(-h * 0.72)}`, SP * 0.55);
 }
 
 export function well(g, x) {
-    S(g, `M${f(x - 9)} 0 L${f(x - 9)} -8 L${f(x + 9)} -8 L${f(x + 9)} 0Z`, SP * 0.85);
+    M(g, `M${f(x - 9)} 0 L${f(x - 9)} -8 L${f(x + 9)} -8 L${f(x + 9)} 0Z`, 'wood', SP * 0.85);
     P(g, `M${f(x - 9)} -4 l18 0 M${f(x - 3)} -8 l0 8 M${f(x + 3)} -8 l0 8`, SP * 0.4);
     P(g, `M${f(x - 7)} -8 L${f(x - 7)} -26 M${f(x + 7)} -8 L${f(x + 7)} -26 M${f(x - 10)} -26 Q${f(x)} -28 ${f(x + 10)} -26`, SP * 0.85);
     S(g, oval(x, -22, 2.2, 2.2), SP * 0.6);
@@ -382,7 +415,7 @@ export function well(g, x) {
 }
 
 export function bench(g, x0, x1, h = 6) {
-    S(g, `M${f(x0)} ${f(-h)} L${f(x1)} ${f(-h)} L${f(x1)} ${f(-h - 1.6)} L${f(x0)} ${f(-h - 1.6)}Z`, SP * 0.7);
+    M(g, `M${f(x0)} ${f(-h)} L${f(x1)} ${f(-h)} L${f(x1)} ${f(-h - 1.6)} L${f(x0)} ${f(-h - 1.6)}Z`, 'wood', SP * 0.7);
     P(g, `M${f(x0 + 2)} ${f(-h)} l0 ${f(h)} M${f(x1 - 2)} ${f(-h)} l0 ${f(h)}`, SP * 0.7);
 }
 

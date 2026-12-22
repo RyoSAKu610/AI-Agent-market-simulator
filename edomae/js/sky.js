@@ -10,7 +10,7 @@ const SUN_SPAN = [0.225, 0.55], MOON_SPAN = [0.775, 0.45];
 
 export function createSky(root, glow, defs) {
     const grad = el('linearGradient', { id: 'e-sky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-    const s0 = el('stop', { offset: 0 }, grad), s1 = el('stop', { offset: 1 }, grad);
+    const s0 = el('stop', { offset: 0 }, grad), sm = el('stop', { offset: 0.34 }, grad), s1 = el('stop', { offset: 0.82 }, grad);
     const g = el('g', {}, root);
     const bg = el('rect', { x: 0, y: 0, width: 10, height: 10, fill: 'url(#e-sky)' }, g);
     const rnd = seeded(29);
@@ -50,14 +50,16 @@ export function createSky(root, glow, defs) {
     })();
     const farA = el('path', { d: farD, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }, farG);
     const farB = el('path', { d: farD, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }, farG);
-    // kites by day: paper on a string, swinging on pendulums in the wind
-    const kites = [['#c8403a', 0.22, 0.32], ['#34507a', 0.7, 0.2]].map(([c, u, v]) => {
-        const kg = el('g', {}, g);
+    // 角凧 by day: a square paper kite on its bridle, two long straw tails, painted with a
+    // plain device (日の丸, 縞); hauled in at dusk and whenever it rains
+    const kites = [['#c8403a', 0.24, 0.1], ['#2f5580', 0.56, 0.0]].map(([c, u, v], i) => {
         const str = el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.35, opacity: 0.6 }, g);
-        el('path', { d: 'M0 -9 L7 -1 L0 9 L-7 -1Z', fill: c, stroke: 'currentColor', 'stroke-width': 0.6 }, kg);
-        el('path', { d: 'M0 -9 L0 9 M-7 -1 L7 -1', fill: 'none', stroke: 'currentColor', 'stroke-width': 0.35 }, kg);
-        const tail = el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.5 }, kg);
-        return { kg, str, tail, u, v, p: pendulum(3, 0.8, (u - 0.5) * 0.4), q: pendulum(6, 1.4) };
+        const kg = el('g', {}, g);
+        const tail = el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.5, 'stroke-linecap': 'round' }, kg);
+        el('path', { d: 'M-7 -9.4 Q0 -8.6 7 -9.4 L6.6 9.4 Q0 8.8 -6.6 9.4Z', fill: '#f8f1e2', stroke: 'currentColor', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }, kg);
+        el('path', { d: i ? 'M-6.9 -5.4 Q0 -4.6 6.9 -5.4 L6.8 -1.4 Q0 -0.8 -6.8 -1.4Z M-6.8 2.4 Q0 3 6.8 2.4 L6.7 6.2 Q0 6.8 -6.7 6.2Z' : 'M-4.4 -1 a4.4 4.4 0 1 0 8.8 0 a4.4 4.4 0 1 0 -8.8 0Z', fill: c }, kg);
+        el('path', { d: 'M0 -9 L0 9 M-6.8 -9.2 L6.4 9.2 M6.8 -9.2 L-6.4 9.2', fill: 'none', stroke: 'currentColor', 'stroke-width': 0.25, opacity: 0.6 }, kg);
+        return { kg, str, tail, u, v, up: -1, p: pendulum(3, 0.8, (u - 0.5) * 0.4), q: pendulum(6, 1.4) };
     });
     // a flight of birds crossing now and then
     const flight = Array.from({ length: 6 }, (_, i) => ({ n: el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, 'stroke-linecap': 'round' }, g), dx: -i * 7 - (i % 2) * 3, dy: (i % 2 ? 1 : -1) * (i * 2.2) }));
@@ -96,8 +98,9 @@ export function createSky(root, glow, defs) {
             const a = trainPath(0), b = trainPath(0.5), c = trainPath(1);
             milky.setAttribute('d', `M${pt(a)} Q${f(b[0])} ${f(2 * b[1] - (a[1] + c[1]) / 2)} ${pt(c)}`);
         },
-        draw(tau, t, dt, P, wind, night, viewS = 0) {
+        draw(tau, t, dt, P, wind, night, viewS = 0, { rain = 0, far = 1 } = {}) {
             s0.setAttribute('stop-color', rgb(P.top));
+            sm.setAttribute('stop-color', rgb(P.mid || mix(P.top, P.bottom, 0.4)));
             s1.setAttribute('stop-color', rgb(P.bottom));
             starG.setAttribute('opacity', f(P.night));
             if (P.night > 0.01) for (const s of stars) s.n.setAttribute('opacity', f(0.55 + 0.45 * Math.sin(t * s.sp + s.ph)));
@@ -108,6 +111,7 @@ export function createSky(root, glow, defs) {
                 sunG.setAttribute('transform', `translate(${f(x)} ${f(y)})`);
                 sunG.style.display = '';
                 sunDisk.setAttribute('fill', rgb(mix(toRGB('#fbf3df'), toRGB('#df5a3a'), P.sunset)));
+                sunG.setAttribute('opacity', f(1 - smooth(0.05, 0.5, rain)));
             } else sunG.style.display = 'none';
             const mu = ((((tau - MOON_SPAN[0]) % 1) + 1) % 1) / MOON_SPAN[1];
             if (mu <= 1.02) {
@@ -121,18 +125,22 @@ export function createSky(root, glow, defs) {
             const sx = -(((viewS * 0.25) % PER) + PER) % PER;
             farA.setAttribute('transform', `translate(${f(sx)} ${f(horizon - 1)})`);
             farB.setAttribute('transform', `translate(${f(sx + PER)} ${f(horizon - 1)})`);
-            farG.setAttribute('opacity', f(0.26 - 0.1 * P.night));
-            // kites: up by day, put away at dusk
-            const kv = 1 - smooth(0.25, 0.55, P.lamp);
+            farG.setAttribute('opacity', f((0.26 - 0.1 * P.night) * far));
+            // kites: up by day in dry weather; hauled down otherwise
+            const fly = rain < 0.03 ? 1 - smooth(0.25, 0.55, P.lamp) : 0;
             for (const k of kites) {
-                k.kg.style.display = kv > 0.02 ? '' : 'none'; k.str.style.display = kv > 0.02 ? '' : 'none';
-                if (kv <= 0.02) continue;
-                const a = k.p.step(wind * 0.6, dt), b = k.q.step(wind * 1.4, dt);
-                const x = VW * k.u + a * 30, y = top + 30 + (horizon - top - 160) * k.v + Math.abs(a) * 8;
-                k.kg.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(a * 40 + b * 20)})`);
-                k.kg.setAttribute('opacity', f(kv)); k.str.setAttribute('opacity', f(0.6 * kv));
-                k.tail.setAttribute('d', `M0 9 q${f(-3 - b * 6)} 6 ${f(-1 - b * 8)} 12 q${f(3)} 5 ${f(-b * 10)} 11`);
-                k.str.setAttribute('d', `M${f(x)} ${f(y + 2)} Q${f(x - 30)} ${f((y + horizon) / 2 + 10)} ${f(x - 50 - k.u * 30)} ${f(horizon)}`);
+                if (k.up < 0) k.up = fly;                 // as the scene opens they are already up, or already in
+                k.up += Math.max(-dt * 0.5, Math.min(dt * 0.25, fly - k.up));
+                const kv = clamp(k.up, 0, 1), hid = kv < 0.02 ? 'none' : '';
+                k.kg.style.display = hid; k.str.style.display = hid;
+                if (hid) continue;
+                const a = k.p.step(wind * 0.6, dt), b = k.q.step(wind * 1.4, dt), sky = Math.max(30, horizon - top - 190);
+                const x = VW * k.u + a * 26, y = lerp(horizon - 110, top + 22 + sky * k.v, kv) + Math.abs(a) * 8;
+                k.kg.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(a * 40 + b * 20)}) scale(1.15)`);
+                k.kg.setAttribute('opacity', f(Math.min(1, kv * 3))); k.str.setAttribute('opacity', f(0.45 * Math.min(1, kv * 3)));
+                k.tail.setAttribute('d', `M-5 9.4 q${f(-2 - b * 6)} 8 ${f(-b * 8)} 15 q2 7 ${f(-b * 10)} 14 M5 9.4 q${f(2 - b * 6)} 9 ${f(-b * 8)} 16 q-2 6 ${f(-b * 10)} 13`);
+                // the line sags away behind the roofs, a short way off, not across the whole sky
+                k.str.setAttribute('d', `M${f(x)} ${f(y)} Q${f(x - 10)} ${f(lerp(y, horizon, 0.62))} ${f(x - 34)} ${f(horizon - 96 * (1 - far))}`);
             }
             // a flight of birds crosses by day every so often
             flightT -= dt;

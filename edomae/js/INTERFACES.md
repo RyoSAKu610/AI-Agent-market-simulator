@@ -15,6 +15,8 @@ news.js     pickHeadline(feed, placeDistrictIds) → newest newsworthy sim messa
             moneyOf(family, total) → 'zeni' | 'koban' | 'coin' | 'note' | 'cord' | 'leaf' | 'token' | 'ticket' | 'scale' | 'pearl' | 'slip' | 'none';
             goodsOf(category); currencyFor(currencies, placeDistrictIds, base); amountText(total, currency) → 「二十四蛍銭」;
             kanjiNumber(n); sheetOf(family) → 'kawaraban' | 'shinbun'; ambientDelay(seed, n, lo, hi)
+materials.js materialsAt(P, haze, air) → { tile, plaster, kuro, wood, …, ink, paper }; writeMaterials(node, mats, withInk); shadowAt(tau) → { k, dir };
+            skyGrade(P, rain) → P with top/mid/bottom regraded (paper and ink untouched)
 lib/*.js    ink, gait, motion, daynight — ports of line-art-animation (MIT), same API
 
 // DOM
@@ -28,5 +30,7 @@ town.js      createTown({ layer, glowLayer, fxLayer, layout, W, onReaderTap }) �
 animals.js   quad() four-legged planted-foot solver; createDog, createBeast (horse/ox), createCat (keyed poses; poke()), createFlock, createRabbit
 buildings.js buildDistrict(entry, ctx); kit.js drawing kit (roofs, lattices, panes with silhouettes and light spill, noren, lanterns, …)
 sitter.js    createSitter(parent, { kind: 'kneel' | 'stand' | 'bench', task: 'abacus' | 'write' | 'hammer' | 'pour' | 'sew' | 'read' | 'tea' | 'feed' | 'flag' })
+edoscape.js createEdoscape(root, glow, defs, layout, { hanabi }) → { presence(view), draw(...), flashLit }; also kura, townhouse, hinomi, namako
+edostreet.js createEdoStreet({ back, front, shadeLayer, glow, layout, R }) → { reflect(built), setLamps(fn), update(...) }
 sky.js, life.js, main.js — sky and night train; creatures by kind, fireflies, petals; the page (flags ?debug ?tau ?speed ?at, window.__edomae)
 ```

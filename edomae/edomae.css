@@ -18,7 +18,7 @@ body { min-height: 100vh; min-height: 100dvh; font: 15px/1.6 var(--mincho); disp
 
 main { width: min(1180px, 100%); display: flex; flex-direction: column; align-items: center; flex: 1 1 auto; min-height: 0; }
 .card {
-  position: relative; width: 100%; aspect-ratio: 2.2 / 1; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px);
+  position: relative; width: 100%; aspect-ratio: 1.86 / 1; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px);
   border-radius: 18px; overflow: hidden; isolation: isolate; touch-action: none; outline: none;
   background: var(--paper, #fdfcf8); --ink: #1c1c1c;
   box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 0 0 1px rgba(40,34,26,.10), 0 18px 50px -18px rgba(40,34,26,.35), 0 4px 14px -6px rgba(40,34,26,.18);
@@ -84,3 +84,30 @@ main { width: min(1180px, 100%); display: flex; flex-direction: column; align-it
 }
 @media (prefers-reduced-motion: reduce) { .hud-place, #hint { transition: none; } }
 .caption a[hidden] { display: none; }
+
+/* materials (js/materials.js): each shape is filled by what it is made of */
+.m-tile { fill: var(--m-tile); }
+.m-tileD { fill: var(--m-tileD); }
+.m-plaster { fill: var(--m-plaster); }
+.m-kuro { fill: var(--m-kuro); }
+.m-kuroL { fill: var(--m-kuroL); }
+.m-wood { fill: var(--m-wood); }
+.m-woodD { fill: var(--m-woodD); }
+.m-itago { fill: var(--m-itago); }
+.m-tsuchi { fill: var(--m-tsuchi); }
+.m-room { fill: var(--m-room); }
+.m-road { fill: var(--m-road); }
+.m-earth { fill: var(--m-earth); }
+.m-stone { fill: var(--m-stone); }
+.m-stoneD { fill: var(--m-stoneD); }
+.m-water { fill: var(--m-water); }
+.m-waterD { fill: var(--m-waterD); }
+.m-leaf { fill: var(--m-leaf); }
+.m-pine { fill: var(--m-pine); }
+.m-straw { fill: var(--m-straw); }
+.m-ai { fill: var(--m-ai); }
+.m-shu { fill: var(--m-shu); }
+.m-lit { fill: var(--m-lit); }
+.m-foam { fill: var(--m-foam); }
+.shade { fill: #2a1f4a; stroke: none; opacity: calc(.10 + .16 * var(--sun, 0)); }
+.washed-in .wash { display: none; }

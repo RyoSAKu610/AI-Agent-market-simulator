@@ -16,6 +16,7 @@ const { lookOf, lookKey, companionOf } = await load('edomae/js/looks.js');
 const news = await load('edomae/js/news.js');
 const { frameFor, TALLEST } = await load('edomae/js/frame.js');
 const WM = await load('edomae/js/watermath.js');
+const MAT = await load('edomae/js/materials.js');
 
 const read = stem => JSON.parse(readFileSync(new URL('../../zipangu/world/' + stem + '.json', import.meta.url), 'utf8'));
 const W = buildWorld(Object.fromEntries(['world', 'eras', 'realms', 'districts', 'creatures', 'goods', 'currencies', 'agents', 'events', 'library'].map(k => [k, read(k)])));
@@ -205,6 +206,22 @@ for (const [name, [cw, ch]] of Object.entries(cards)) {
 assert.equal(frameFor(374, 745, { hudPx: 82 }).portrait, true);
 assert.equal(frameFor(820, 347, { hudPx: 82 }).portrait, false);
 assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is deterministic');
+
+// ---------------------------------------------------------------- materials: signs and tiles stay readable, distance thins them
+{
+    const P0 = t => legible(warm(palette(t)));
+    for (let i = 0; i < 1000; i++) {
+        const P = P0(i / 1000), m = MAT.materialsAt(P);
+        for (const k of ['wood', 'plaster', 'itago', 'road', 'tile']) assert.ok(contrast(P.ink, m[k]) >= (k === 'tile' ? 4.2 : 4.4), `ink on ${k} at τ=${i / 1000}: ${contrast(P.ink, m[k]).toFixed(2)}`);
+        for (const k in m) assert.ok(m[k].every(v => v >= 0 && v <= 255.001), `${k} is a colour at τ=${i / 1000}`);
+    }
+    const P = P0(0.5), air = [230, 235, 235], c = h => { const m = MAT.materialsAt(P, h, air); return contrast(m.ink, m.tile); };
+    assert.ok(c(0) > c(0.3) && c(0.3) > c(0.6), 'the further away, the paler the ink');
+    assert.equal(MAT.shadowAt(0.9).k, 0, 'no shadows at night');
+    assert.ok(MAT.shadowAt(0.3).dir < 0 && MAT.shadowAt(0.7).dir > 0 && Math.abs(MAT.shadowAt(0.5).dir) < 1e-9, 'shadows swing round through noon');
+    const dry = MAT.skyGrade(P), wet = MAT.skyGrade(P, 1), sat = q => Math.max(...q) - Math.min(...q);
+    assert.ok(sat(wet.top) < sat(dry.top), 'rain takes the blue out of the sky');
+}
 
 // ---------------------------------------------------------------- water: the height field is stable and settles
 {

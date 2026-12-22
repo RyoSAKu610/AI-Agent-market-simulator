@@ -11,12 +11,13 @@ import { el, f, PAPER } from './lib/ink.js';
 import { lerp, smooth, ease } from './lib/motion.js';
 import {
     SP, P, S, B, C, G, rect, wallRect, oval, text, tileRoof, hisashi, thatchRoof, koshi, mushiko, shojiGrid, brick, pane,
-    noren, chochin, lamp, smoke, kokuDial, banner, pine, blossomTree, roundTree, bamboo, barrel, well, bench, water, GOLD, hoshigaki, asagao
+    M, F, shade, noren, chochin, lamp, smoke, kokuDial, banner, pine, blossomTree, roundTree, cedar, bamboo, barrel, well, bench, water, GOLD, hoshigaki, asagao
 } from './kit.js';
 import { createSitter } from './sitter.js';
 import { createSurface } from './water.js';
 import { createBoat, createFrog, createTub, createBucket } from './waterlife.js';
 import { signName } from './layout.js';
+import { namako } from './edoscape.js';
 
 const lm = d => (d.landmarks || []).map(l => l.name_ja || '').join(' ') + ' ' + (d.name_ja || '') + ' ' + (d.summary || '');
 const has = (d, ...w) => { const s = lm(d); return w.some(x => s.includes(x)); };
@@ -24,19 +25,25 @@ const has = (d, ...w) => { const s = lm(d); return w.some(x => s.includes(x)); }
 // ------------------------------------------------------------------ signboard
 
 // A signboard is a link to the district page in the explorer (a tap on it is the way in).
-function sign(ctx, x, y, w, { vertical = false, h = 0, colour = null, light = false } = {}) {
+function sign(ctx, x, y, w, { vertical = false, h = 0, colour = null, light = false, roof = false } = {}) {
     const d = ctx.d, name = signName(d);
     const a = el('a', { href: `../zipangu/#/district/${d.id}`, class: 'sign' }, ctx.g);
     el('title', {}, a).textContent = `${name} — ${d.name_en || ''}`;
     if (vertical) {
         const hh = h || Math.min(70, name.length * 7.2 + 8);
-        (colour ? C(a, rect(x - w / 2, y, x + w / 2, y + hh), colour, SP * 0.85) : S(a, rect(x - w / 2, y, x + w / 2, y + hh), SP * 0.85));
+        (colour ? C(a, rect(x - w / 2, y, x + w / 2, y + hh), colour, SP * 0.85) : M(a, rect(x - w / 2, y, x + w / 2, y + hh), 'wood', SP * 0.85));
         P(a, rect(x - w / 2 + 1.6, y + 1.6, x + w / 2 - 1.6, y + hh - 1.6), SP * 0.35);
         const size = Math.min(w * 0.62, (hh - 6) / Math.max(1, name.length));
         text(a, x, y + hh / 2, name, size, { vertical: true, weight: 700, fill: light ? '#f6eedc' : 'currentColor' });
     } else {
         const hh = h || 11;
-        (colour ? C(a, wallRect(x - w / 2, y, x + w / 2, y + hh, 0.4), colour, SP * 0.85) : S(a, wallRect(x - w / 2, y, x + w / 2, y + hh, 0.4), SP * 0.85));
+        if (roof) {
+            // 屋根看板: a board standing on the roof in its own frame under a little tiled roof
+            P(a, `M${f(x - w * 0.36)} ${f(y + hh)} l0 9 M${f(x + w * 0.36)} ${f(y + hh)} l0 9`, SP * 1.6);
+            M(a, rect(x - w / 2 - 2, y - 2, x + w / 2 + 2, y + hh + 2), 'woodD', SP * 0.8);
+            tileRoof(a, { x0: x - w / 2 - 8, x1: x + w / 2 + 8, eave: y - 2, ridge: y - 8, inset: 5, tile: 4.4, oni: false, rafters: false, sori: 1.4 });
+        }
+        (colour ? C(a, wallRect(x - w / 2, y, x + w / 2, y + hh, 0.4), colour, SP * 0.85) : M(a, wallRect(x - w / 2, y, x + w / 2, y + hh, 0.4), 'wood', SP * 0.85));
         const size = Math.min(hh * 0.62, (w - 6) / Math.max(1, name.length) * 1.05);
         text(a, x, y + hh / 2 + 0.2, name, size, { weight: 700, fill: light ? '#f6eedc' : 'currentColor' });
     }
@@ -79,7 +86,7 @@ function sitter(ctx, x, y, opts) {
 
 // interior goods on shelves: boxes, jars and scrolls on two shelves
 function shelves(g, x0, x1, y0, y1, rnd) {
-    S(g, rect(x0, y0, x1, y1), SP * 0.7);
+    M(g, rect(x0, y0, x1, y1), 'woodD', SP * 0.7);
     const rows = [y0 + (y1 - y0) * 0.45, y1 - 2];
     P(g, rows.map(y => `M${f(x0)} ${f(y)} L${f(x1)} ${f(y)}`).join(' '), SP * 0.6);
     for (const y of rows) for (let x = x0 + 2; x < x1 - 5; x += rnd(5, 9)) {
@@ -92,126 +99,185 @@ function shelves(g, x0, x1, y0, y1, rnd) {
 
 // ------------------------------------------------------------------ EDO (hero)
 
+// house marks for the big sun-cloths: plain geometry, no words (蛇の目, 三つ鱗, 二つ引, 分銅)
+const MARKS = [
+    `${oval(0, 0, 7, 7)} ${oval(0, 0, 3.4, 3.4)}`,
+    'M0 -7 L3.6 -0.6 L-3.6 -0.6Z M-3.8 0 L-0.2 6.4 L-7.4 6.4Z M3.8 0 L7.4 6.4 L0.2 6.4Z',
+    'M-7 -4.6 L7 -4.6 L7 -1.4 L-7 -1.4Z M-7 1.4 L7 1.4 L7 4.6 L-7 4.6Z',
+    'M-5 -7 L5 -7 Q7 -2 2.6 0 Q7 2 5 7 L-5 7 Q-7 2 -2.6 0 Q-7 -2 -5 -7Z'
+];
+
+// 天水桶: the rain butt every front kept against fire, hand-pails stacked on its lid
+function tensui(g, x) {
+    M(g, `M${f(x - 8)} -15 L${f(x - 7)} 0 L${f(x + 7)} 0 L${f(x + 8)} -15Z`, 'wood');
+    P(g, `M${f(x - 7.8)} -11.4 L${f(x + 7.8)} -11.4 M${f(x - 7.2)} -3.6 L${f(x + 7.2)} -3.6 M${f(x - 3)} -15 l0.4 15 M${f(x + 3)} -15 l-0.4 15`, SP * 0.5);
+    M(g, rect(x - 9.4, -17, x + 9.4, -15), 'woodD', SP * 0.7);
+    for (const [dx, y] of [[-6, -17], [0, -17], [6, -17], [-3, -23], [3, -23], [0, -29]]) { M(g, `M${f(x + dx - 2.9)} ${f(y - 5.4)} L${f(x + dx - 2.3)} ${f(y)} L${f(x + dx + 2.3)} ${f(y)} L${f(x + dx + 2.9)} ${f(y - 5.4)}Z`, 'wood', SP * 0.5); P(g, `M${f(x + dx - 2.7)} ${f(y - 3.4)} l5.4 0`, SP * 0.4); }
+}
+
 // A two-storey machiya with an open shop front: the ground floor is cut away so
 // the room, its raised floor, its shelves and the person working inside show.
-function machiya(ctx, x0, x1, { label, task = 'abacus', noren: norenColour, upper = 'mushiko', storeys = 2, inner = true, lantern = true, door = 'koshi' } = {}) {
+// style: 'kuro' / 'shiro' — a merchant's 土蔵造り front, plastered against fire, with
+// stepped shutters and a heavy box ridge; 'wood' — boards, earth and a projecting lattice.
+function machiya(ctx, x0, x1, { label, task = 'abacus', noren: norenColour, upper = 'mushiko', storeys = 2, inner = true, lantern = true, door = 'koshi', style = 'wood', cloth = null, butt = false, norenFrom = 0 } = {}) {
     const { g, rnd } = ctx;
-    const w = x1 - x0, H1 = 60, H2 = storeys > 1 ? 44 : 0, eave = -(H1 + H2) - 2, ridge = eave - 30 - w * 0.06;
-    // walls and posts
-    S(g, wallRect(x0 + 6, -H1 - H2 - 2, x1 - 6, 0, 0.6));
-    posts(g, [x0 + 6, x1 - 6], -H1 - H2 - 2, 0, SP * 1.2);
-    // upper floor: plaster with a window that lights at night
+    const w = x1 - x0, H1 = 60, H2 = storeys > 1 ? 46 : 0, eave = -(H1 + H2) - 2, ridge = eave - 25 - w * 0.06;
+    const heavy = style !== 'wood', wall = style === 'kuro' ? 'kuro' : style === 'shiro' ? 'plaster' : 'tsuchi';
+    M(g, wallRect(x0 + 6, eave, x1 - 6, 0, 0.6), wall);
     if (storeys > 1) {
-        const wy0 = -H1 - H2 + 12, wy1 = -H1 - 8;
-        if (upper === 'mushiko') win(ctx, x0 + w * 0.22, wy0, x1 - w * 0.22, wy1, 'mushiko', { sil: 'wave', silAt: 0.3, thr: 0.18 });
-        else { win(ctx, x0 + 16, wy0, x0 + w * 0.46, wy1, 'shoji', { sil: 'wave', thr: 0.18 }); win(ctx, x0 + w * 0.54, wy0, x1 - 16, wy1, 'shoji', { sil: 'sit', silAt: 0.6 }); }
-        P(g, `M${f(x0 + 6)} ${f(-H1 - 2)} L${f(x1 - 6)} ${f(-H1 - 2)}`, SP * 0.9);
+        const wy0 = eave + 15, wy1 = -H1 - 11;
+        if (heavy) {
+            // 鉢巻 under the eave, then deep windows with 観音開き shutters folded back
+            M(g, rect(x0 + 3, eave, x1 - 3, eave + 5), wall, SP * 0.7); M(g, rect(x0 + 5, eave + 5, x1 - 5, eave + 8), wall, SP * 0.6);
+            const n = w > 130 ? 3 : 2;
+            for (let i = 0; i < n; i++) {
+                const c = lerp(x0 + 6, x1 - 6, (i + 0.5) / n), hw = Math.min(15, w / n * 0.24);
+                win(ctx, c - hw, wy0, c + hw, wy1, 'grid', { sil: i === 0 ? 'wave' : i === 2 ? 'sit' : undefined, silAt: 0.4, thr: 0.14 + i * 0.08 });
+                for (const s of [-1, 1]) { const a = c + s * hw, b = a + s * 7; M(g, rect(Math.min(a, b), wy0 - 2, Math.max(a, b), wy1 + 2), wall, SP * 0.75); P(g, rect(Math.min(a, b) + 1.6, wy0, Math.max(a, b) - 1.6, wy1), SP * 0.4); }
+                M(g, rect(c - hw - 8, wy1 + 1.6, c + hw + 8, wy1 + 4), wall, SP * 0.6);
+            }
+        } else if (upper === 'mushiko') win(ctx, x0 + w * 0.2, wy0, x1 - w * 0.2, wy1, 'mushiko', { sil: 'wave', silAt: 0.3, thr: 0.18 });
+        else for (const [a, b, sil] of [[x0 + 15, x0 + w * 0.46, 'wave'], [x0 + w * 0.54, x1 - 15, 'sit']]) {
+            // 出格子: the lattice stands out from the wall on its own sill and carries a pent board
+            M(g, rect(a - 3, wy0 - 3, b + 3, wy1 + 3), 'wood', SP * 0.8);
+            win(ctx, a, wy0, b, wy1, 'shoji', { sil, silAt: 0.55, thr: 0.18 });
+            const k = []; for (let x = a + 3; x < b; x += 3) k.push(`M${f(x)} ${f(wy0)} L${f(x)} ${f(wy1)}`); P(g, k.join(' '), SP * 0.4);
+            M(g, `M${f(a - 5)} ${f(wy0 - 2)} L${f(b + 5)} ${f(wy0 - 2)} L${f(b + 3)} ${f(wy0 - 6)} L${f(a - 3)} ${f(wy0 - 6)}Z`, 'itago', SP * 0.7);
+        }
     }
-    tileRoof(g, { x0: x0 - 4, x1: x1 + 4, eave, ridge, inset: 22 });
+    shade(g, rect(x0 + 6, eave + 2, x1 - 6, eave + 13));
+    if (!heavy) { M(g, rect(x0 + 5, eave, x0 + 8, 0), 'woodD', SP * 0.7); M(g, rect(x1 - 8, eave, x1 - 5, 0), 'woodD', SP * 0.7); }
+    tileRoof(g, { x0: x0 - 5, x1: x1 + 5, eave, ridge, inset: 20 });
+    if (heavy && storeys > 1) {
+        // 箱棟 with 影盛 behind the end tiles
+        const a = x0 + 14, b = x1 - 14;
+        M(g, rect(a, ridge - 13, b, ridge - 3), 'kuro', SP * 0.9);
+        M(g, rect(a - 3, ridge - 16, b + 3, ridge - 13), 'tileD', SP * 0.8);
+        P(g, `M${f(a)} ${f(ridge - 7.6)} L${f(b)} ${f(ridge - 7.6)}`, SP * 0.4);
+        for (const [x, s] of [[a, -1], [b, 1]]) { M(g, `M${f(x)} ${f(ridge)} Q${f(x + s * 13)} ${f(ridge - 2)} ${f(x + s * 9)} ${f(ridge - 19)} Q${f(x + s * 2)} ${f(ridge - 24)} ${f(x - s * 2)} ${f(ridge - 16)}Z`, 'kuroL', SP * 0.8); M(g, oval(x + s * 5, ridge - 11, 3, 3), 'tile', SP * 0.6); }
+    }
     // the open shop: back wall, raised floor (agari), shelves, someone at work
     const sx0 = x0 + 9, sx1 = x0 + w * (door === 'none' ? 0.92 : 0.6);
+    M(g, rect(x0 + 6, -H1 - 1, x1 - 6, 0), heavy ? wall : 'woodD', SP * 0.7);
     if (inner) {
-        S(g, rect(sx0, -H1 + 4, sx1, 0), SP * 0.7);
+        M(g, rect(sx0, -H1 + 4, sx1, 0), 'room', SP * 0.7);
         shelves(g, sx0 + 4, sx1 - 4, -H1 + 9, -24, rnd);
-        S(g, rect(sx0, -12, sx1, -10.4), SP * 0.8);
+        shade(g, `M${f(sx0)} ${f(-H1 + 4)} L${f(sx1)} ${f(-H1 + 4)} L${f(sx1)} -34 L${f(sx0 + 8)} -40 L${f(sx0 + 8)} -12 L${f(sx0)} -12Z`);
+        M(g, rect(sx0, -12, sx1, -10.4), 'straw', SP * 0.8);
+        M(g, rect(sx0, -10.4, sx1, 0), 'woodD', SP * 0.5);
         const tat = [];
-        for (let x = sx0 + 2; x < sx1 - 1; x += 3.2) tat.push(`M${f(x)} -10.4 L${f(x - 0.4)} 0`);
+        for (let x = sx0 + 4; x < sx1 - 1; x += 6.4) tat.push(`M${f(x)} -10.4 L${f(x - 0.4)} 0`);
         P(g, tat.join(' '), SP * 0.3);
         sitter(ctx, lerp(sx0, sx1, 0.38), -12, { task });
         win(ctx, sx0 + 2, -H1 + 5, sx1 - 2, -H1 + 8, 'plain', { thr: 0.05, lateOff: rnd() < 0.5 ? 1.04 : 9 });
         // the shop's lamplight spills onto the street after dark
         const sp = pane(g, ctx.gl, sx0 + 4, -2, sx1 - 4, 0, rnd, { thr: 0.12, lateOff: 9, spill: true });
         sp.n.setAttribute('d', ''); ctx.live.windows.push(sp);
+        P(g, `M${f(sx0)} ${f(-H1)} L${f(sx0)} 0 M${f(sx1)} ${f(-H1)} L${f(sx1)} 0`, SP * 1.8);
     }
     // the other bay: lattice front or doors
     if (door === 'koshi') koshi(g, sx1 + 2, x1 - 8, -H1 + 6, -1);
     else if (door === 'shoji') { win(ctx, sx1 + 2, -H1 + 8, x1 - 8, -2, 'shoji'); }
-    hisashi(g, x0 - 2, x1 + 2, -H1 - 2, 8);
+    shade(g, rect(x0 + 6, -H1 + 4, x1 - 6, -H1 + 13));
+    hisashi(g, x0 - 3, x1 + 3, -H1 - 3, 10);
     if (ctx.d && /^(sangaku|raiden)_/.test(ctx.d.id)) {
         // 干し柿 under the eave and a morning glory by the door: somebody lives here
-        ctx.live.swing.push(hoshigaki(g, x1 - 18, -H1 + 2, 5 + Math.floor(rnd() * 3)));
-        ctx.live.swing.push(hoshigaki(g, x1 - 24, -H1 + 2, 4 + Math.floor(rnd() * 3)));
+        ctx.live.swing.push(hoshigaki(g, x1 - 18, -H1 + 6, 5 + Math.floor(rnd() * 3)));
+        ctx.live.swing.push(hoshigaki(g, x1 - 24, -H1 + 6, 4 + Math.floor(rnd() * 3)));
         asagao(g, x1 - 12);
     }
-    if (norenColour) ctx.live.norens.push(noren(g, sx0 + 4, sx1 - 4, -H1 + 6, 20, Math.max(2, Math.round((sx1 - sx0) / 22)), label || '', { colour: norenColour, rnd }));
-    if (lantern) ctx.live.lanterns.push(chochin(g, ctx.gl, x1 - 12, -H1 + 2, rnd, { red: rnd() < 0.5 }));
+    if (norenColour) ctx.live.norens.push(noren(g, lerp(sx0 + 4, sx1, norenFrom), sx1 - 4, -H1 + 8, 19, Math.max(2, Math.round((sx1 - sx0) * (1 - norenFrom) / 22)), label || '', { colour: norenColour, rnd }));
+    // 日除け暖簾: the great cloth with the house's mark, from the eave almost to the ground
+    if (cloth && door !== 'none') ctx.live.norens.push(noren(g, sx1 + 4, Math.min(x1 - 10, sx1 + 46), -H1 + 7, 47, 2, '', { colour: cloth, rnd, mark: MARKS[Math.floor(rnd() * MARKS.length)] }));
+    if (butt) tensui(g, sx1 + 1);
+    if (lantern) ctx.live.lanterns.push(chochin(g, ctx.gl, x1 - 12, -H1 + 6, rnd, { red: rnd() < 0.5 }));
     return { H1, H2, eave, ridge, sx0, sx1 };
 }
 
-function nagaya(ctx, x0, x1, units, { open = -1, task = 'write', kids = false } = {}) {
+// 裏長屋: one long roof of shingle or tile, each home its own 腰高障子 door
+function nagaya(ctx, x0, x1, units, { open = -1, task = 'write', kids = false, roof = 'tile' } = {}) {
     const { g, rnd } = ctx;
-    const H = 50, w = (x1 - x0) / units;
-    S(g, wallRect(x0, -H, x1, 0, 0.4));
-    tileRoof(g, { x0: x0 - 6, x1: x1 + 6, eave: -H - 2, ridge: -H - 24, inset: 16, tile: 5.8 });
+    const H = 56, w = (x1 - x0) / units;
+    M(g, wallRect(x0, -H, x1, 0, 0.4), 'itago');
+    const bd = []; for (let x = x0 + 5; x < x1; x += 5.4) bd.push(`M${f(x)} ${f(-H)} L${f(x)} 0`); P(g, bd.join(' '), SP * 0.32);
+    tileRoof(g, { x0: x0 - 6, x1: x1 + 6, eave: -H - 2, ridge: -H - 28, inset: 14, tile: 5.8, mat: roof });
     for (let i = 0; i < units; i++) {
         const a = x0 + i * w, b = a + w;
-        posts(g, [a, b], -H, 0, SP * 1.1);
         if (i === open) {
-            S(g, rect(a + 3, -H + 6, b - 3, 0), SP * 0.6);
-            S(g, rect(a + 3, -10, b - 3, -8.6), SP * 0.7);
+            M(g, rect(a + 3, -H + 6, b - 3, 0), 'room', SP * 0.6);
+            shelves(g, a + 9, b - 9, -H + 13, -30, rnd);
+            shade(g, rect(a + 3, -H + 6, b - 3, -34));
+            M(g, rect(a + 3, -10, b - 3, -8.6), 'straw', SP * 0.7); M(g, rect(a + 3, -8.6, b - 3, 0), 'woodD', SP * 0.5);
             for (let k = 0; k < (kids ? 2 : 1); k++) {
                 const sx = lerp(a + 10, b - 18, kids ? k : 0.4);
                 sitter(ctx, sx, -10, { task, scale: kids ? 0.4 : 0.5 });
-                S(g, rect(sx + 8, -14.4, sx + 17, -13), SP * 0.6);
+                M(g, rect(sx + 8, -14.4, sx + 17, -13), 'wood', SP * 0.6);
                 P(g, `M${f(sx + 9)} -13 l0 3 M${f(sx + 16)} -13 l0 3`, SP * 0.5);
             }
             win(ctx, a + 4, -H + 7, b - 4, -H + 10, 'plain', { thr: 0.05 });
         } else {
-            win(ctx, a + 4, -H + 10, a + w * 0.55, -6, 'shoji', i % 2 ? { sil: 'sit', silAt: 0.5 } : {});
-            if (i === units - 1) asagao(g, b - 6);
-            S(g, rect(a + w * 0.6, -H + 12, b - 4, 0), SP * 0.7);
-            P(g, `M${f(a + w * 0.6 + 2)} ${f(-H + 22)} l${f(w * 0.4 - 8)} 0`, SP * 0.4);
+            // a barred window, and the door: paper above, board to the knee
+            M(g, rect(a + 6, -H + 14, a + w * 0.52 + 2, -19), 'wood', SP * 0.7);
+            win(ctx, a + 8, -H + 16, a + w * 0.52, -21, 'shoji', i % 2 ? { sil: 'sit', silAt: 0.5 } : {});
+            const d0 = a + w * 0.6, d1 = b - 5;
+            win(ctx, d0, -H + 12, d1, -17, 'shoji'); M(g, rect(d0, -17, d1, 0), 'wood', SP * 0.7);
+            M(g, rect(a + 5, -7, a + w * 0.5, 0), 'woodD', SP * 0.5); P(g, `M${f(a + 5)} -3.5 L${f(a + w * 0.5)} -3.5`, SP * 0.4);   // どぶ板
+            if (i === units - 1) asagao(g, b - 6); else barrel(g, a + w * 0.3, 10, 11);
         }
+        M(g, rect(a - 1.4, -H, a + 1.4, 0), 'woodD', SP * 0.6); M(g, rect(b - 1.4, -H, b + 1.4, 0), 'woodD', SP * 0.6);
     }
-    hisashi(g, x0 - 2, x1 + 2, -H + 2, 7, { tile: 6 });
+    shade(g, rect(x0, -H + 2, x1, -H + 13));
+    hisashi(g, x0 - 2, x1 + 2, -H, 8, { tile: 6, mat: 'itago' });
     return { H };
 }
 
 const EDO = {
     sangaku_takeda_karakuri_za(ctx, w) {
         const { g, rnd } = ctx;
-        const m = machiya(ctx, -w / 2 + 6, w / 2 - 6, { task: 'pour', noren: '#2f3f2f', label: 'からくり', upper: 'shoji', door: 'none' });
+        const m = machiya(ctx, -w / 2 + 6, w / 2 - 6, { task: 'pour', noren: '#2f3f2f', label: 'からくり', norenFrom: 0.33, upper: 'shoji', door: 'none', style: 'wood' });
         // stage curtain (jōshiki-maku) half drawn across the cut-away room
         const cx0 = m.sx0, cx1 = lerp(m.sx0, m.sx1, 0.3);
         const stripes = ['#2c2a2a', '#4f6b55', '#b86a3a'];
         for (let i = 0; i < 6; i++) C(g, rect(lerp(cx0, cx1, i / 6), -m.H1 + 4, lerp(cx0, cx1, (i + 1) / 6), -12), stripes[i % 3], SP * 0.4);
         // 出合い時計の櫓: a small drum tower on the roof with a clock whose hand walks the 刻
         const tx = 0, ty = m.ridge - 4;
-        S(g, rect(tx - 13, ty - 26, tx + 13, ty + 2));
+        M(g, rect(tx - 13, ty - 26, tx + 13, ty + 2), 'ai');
         P(g, `M${f(tx - 13)} ${f(ty - 8)} L${f(tx + 13)} ${f(ty - 8)} M${f(tx - 9)} ${f(ty + 2)} L${f(tx - 11)} ${f(ty + 10)} M${f(tx + 9)} ${f(ty + 2)} L${f(tx + 11)} ${f(ty + 10)}`, SP * 0.7);
         ctx.live.dials.push(kokuDial(g, tx, ty - 17, 6.6));
         tileRoof(g, { x0: tx - 20, x1: tx + 20, eave: ty - 26, ridge: ty - 40, inset: 10, tile: 4.6 });
         for (let i = 0; i < 3; i++) ctx.live.banners.push(banner(g, w / 2 - 20 - i * 15, -66, 0, 9, ['#b3412d', '#2f4d5c', '#c9a23a'][i], rnd, ['算額', '一礼', '人形'][i]));
-        sign(ctx, -w * 0.18, -m.H1 - m.H2 + 2, 66, { h: 12, colour: '#2c2a2a', light: true });
+        sign(ctx, -w * 0.18, -m.H1 - m.H2 + 2, 66, { h: 13, colour: '#2c2a2a', light: true });
     },
     sangaku_kaito_no_mori(ctx, w) {
         const { g, rnd } = ctx;
         // haiden with a deep sweeping roof, raised on a stone base
         const x0 = -w * 0.36, x1 = w * 0.18;
-        S(g, rect(x0 - 6, -8, x1 + 6, 0));
+        for (const [x, h] of [[x0 + 14, 150], [x0 + 34, 176], [x1 - 22, 164], [x1 - 2, 186], [w / 2 - 34, 156], [w / 2 - 14, 170]]) cedar(g, x, h, rnd);
+        M(g, rect(x0 - 6, -8, x1 + 6, 0), 'stone');
         P(g, `M${f(x0 - 6)} -4 L${f(x1 + 6)} -4`, SP * 0.4);
-        S(g, rect(x0, -54, x1, -8));
+        M(g, rect(x0, -54, x1, -8), 'plaster'); M(g, rect(x0, -22, x1, -8), 'wood', SP * 0.6);
+        for (const u of [0.02, 0.33, 0.66, 0.98]) M(g, rect(lerp(x0, x1, u) - 2, -54, lerp(x0, x1, u) + 2, -8), 'shu', SP * 0.7);
         posts(g, [x0 + 4, lerp(x0, x1, 0.33), lerp(x0, x1, 0.66), x1 - 4], -54, -8, SP * 1.2);
         win(ctx, lerp(x0, x1, 0.36), -48, lerp(x0, x1, 0.64), -14, 'grid');
-        tileRoof(g, { x0: x0 - 16, x1: x1 + 16, eave: -52, ridge: -92, inset: 30, sori: 5, tile: 6 });
+        tileRoof(g, { x0: x0 - 16, x1: x1 + 16, eave: -52, ridge: -94, inset: 28, sori: 6, tile: 6 }); shade(g, rect(x0, -51, x1, -42));
         // bell rope and offering box
         P(g, `M${f((x0 + x1) / 2)} -54 Q${f((x0 + x1) / 2 + 1)} -36 ${f((x0 + x1) / 2)} -22`, SP * 1.4);
         S(g, oval((x0 + x1) / 2, -55, 3, 2.6), SP * 0.7);
-        S(g, rect((x0 + x1) / 2 - 10, -8, (x0 + x1) / 2 + 10, 0), SP * 0.8);
+        M(g, rect((x0 + x1) / 2 - 10, -8, (x0 + x1) / 2 + 10, 0), 'woodD', SP * 0.8);
         P(g, `M${f((x0 + x1) / 2 - 10)} -5 l20 0 M${f((x0 + x1) / 2 - 10)} -3 l20 0`, SP * 0.4);
         // 千面額殿: sangaku boards — circles and triangles inscribed, as the problems are
         const bx0 = x1 + 14, bx1 = w / 2 - 8;
-        S(g, rect(bx0, -48, bx1, 0));
+        M(g, rect(bx0, -48, bx1, 0), 'woodD');
         tileRoof(g, { x0: bx0 - 6, x1: bx1 + 6, eave: -48, ridge: -64, inset: 10, tile: 4.6 });
         for (let r = 0; r < 2; r++) for (let x = bx0 + 3; x < bx1 - 12; x += 13) {
             const y = -42 + r * 17;
-            S(g, rect(x, y, x + 11, y + 13), SP * 0.6);
+            M(g, rect(x, y, x + 11, y + 13), 'plaster', SP * 0.6);
             const k = rnd();
             P(g, k < 0.33 ? `${oval(x + 5.5, y + 6.5, 4, 4)} ${oval(x + 4, y + 7.4, 1.8, 1.8)} ${oval(x + 7.2, y + 7.4, 1.8, 1.8)}` : k < 0.66 ? `M${f(x + 2)} ${f(y + 11)} L${f(x + 5.5)} ${f(y + 2)} L${f(x + 9)} ${f(y + 11)}Z ${oval(x + 5.5, y + 8, 2, 2)}` : `${rect(x + 2.4, y + 2.4, x + 8.6, y + 9.6)} ${oval(x + 5.5, y + 6, 3, 3)}`, SP * 0.4);
         }
         // a sacred tree with a shimenawa rope and paper streamers
         const tx = -w / 2 + 14;
-        roundTree(g, tx, 108, rnd);
+        cedar(g, tx, 158, rnd);
         P(g, `M${f(tx - 6)} -40 Q${f(tx)} -36 ${f(tx + 6)} -40`, SP * 1.4);
         P(g, `M${f(tx - 2)} -38 l-0.6 6 l1.4 0 l-0.8 4 M${f(tx + 3)} -38 l0.4 6 l1.4 0 l-0.6 4`, SP * 0.5);
         sign(ctx, (x0 + x1) / 2, -88, 14, { vertical: true, h: 40 });
@@ -221,10 +287,12 @@ const EDO = {
     sangaku_dojima_chouai(ctx, w) {
         const { g, rnd } = ctx;
         const x0 = -w / 2 + 8, x1 = w / 2 - 34, H = 58;
-        S(g, rect(x0, -H, x1, 0));
+        M(g, rect(x0, -H, x1, 0), 'room');
+        for (let i = 0; i < 4; i++) shelves(g, lerp(x0, x1, 0.03 + i * 0.25), lerp(x0, x1, 0.22 + i * 0.25), -38, -14, rnd);
+        shade(g, rect(x0, -H, x1, -30));
         tileRoof(g, { x0: x0 - 8, x1: x1 + 8, eave: -H - 2, ridge: -H - 38, inset: 26 });
         posts(g, [x0 + 2, lerp(x0, x1, 0.25), lerp(x0, x1, 0.5), lerp(x0, x1, 0.75), x1 - 2], -H, 0, SP * 1.2);
-        S(g, rect(x0 + 2, -12, x1 - 2, -10.4), SP * 0.8);
+        M(g, rect(x0 + 2, -12, x1 - 2, -10.4), 'straw', SP * 0.8); M(g, rect(x0 + 2, -10.4, x1 - 2, 0), 'woodD', SP * 0.5);
         // the trading floor: traders raising hands (te-yari), a clerk with an abacus
         sitter(ctx, lerp(x0, x1, 0.15), -12, { task: 'flag', dir: 1 });
         sitter(ctx, lerp(x0, x1, 0.42), -12, { task: 'abacus' });
@@ -234,23 +302,23 @@ const EDO = {
         // 旗振り櫓: a flag-signal tower
         const tx = w / 2 - 18;
         P(g, `M${f(tx - 8)} 0 L${f(tx - 4)} -96 M${f(tx + 8)} 0 L${f(tx + 4)} -96 M${f(tx - 7)} -30 L${f(tx + 7)} -44 M${f(tx + 7)} -30 L${f(tx - 7)} -44 M${f(tx - 6)} -62 L${f(tx + 6)} -74 M${f(tx + 6)} -62 L${f(tx - 6)} -74`, SP * 0.8);
-        S(g, rect(tx - 9, -100, tx + 9, -94));
+        M(g, rect(tx - 9, -100, tx + 9, -94), 'wood');
         ctx.live.banners.push(banner(g, tx, -128, -100, 12, '#b3412d', rnd));
         barrel(g, x1 + 4); barrel(g, x1 + 14, 8, 9);
-        sign(ctx, (x0 + x1) / 2, -H - 14, 64, { h: 12 });
+        sign(ctx, (x0 + x1) / 2, -H - 62, 74, { h: 14, roof: true });
     },
     sangaku_terakoya_nagaya(ctx, w) {
         const { g, rnd } = ctx;
-        nagaya(ctx, -w / 2 + 8, w / 2 - 8, 3, { open: 1, task: 'write', kids: true });
+        nagaya(ctx, -w / 2 + 8, w / 2 - 8, 3, { open: 1, task: 'write', kids: true, roof: 'itago' });
         // 連鶴: strings of paper cranes hung out to dry from the eave
         for (let i = 0; i < 4; i++) {
             const x = -w / 2 + 22 + i * ((w - 50) / 3);
             const grp = G(g), p = { a: 0, v: 0, x, ph: rnd() * 6 };
             P(grp, 'M0 0 L0 22', SP * 0.4);
-            for (let k = 0; k < 3; k++) S(grp, `M-3 ${6 + k * 7} L0 ${3 + k * 7} L3 ${6 + k * 7} L0 ${7.6 + k * 7}Z`, SP * 0.45);
+            for (let k = 0; k < 3; k++) M(grp, `M-3 ${6 + k * 7} L0 ${3 + k * 7} L3 ${6 + k * 7} L0 ${7.6 + k * 7}Z`, ['plaster', 'shu', 'ai'][k], SP * 0.45);
             ctx.live.swing.push({ grp, x, y: -48, p, k: 12 });
         }
-        sign(ctx, 0, -84, 12, { vertical: true, h: 34 });
+        sign(ctx, 0, -108, 74, { h: 13, roof: true });
         ctx.live.waterlife.push(createTub(ctx, -w / 2 + 26));
         ctx.live.smokes.push(smoke(g, w / 2 - 26, -76, rnd));
         P(g, `M${f(w / 2 - 28)} -64 L${f(w / 2 - 28)} -76 M${f(w / 2 - 24)} -64 L${f(w / 2 - 24)} -76`, SP * 0.8);
@@ -274,7 +342,7 @@ const EDO = {
             const glow = el('circle', { cx: f(jx), cy: -3.4, r: 9, fill: 'url(#e-coolglow)', opacity: 0 }, ctx.gl);
             ctx.live.jars.push({ n: jar, glow, ph: rnd() * 6 });
         }
-        sign(ctx, 0, -78, 60, { h: 11 });
+        sign(ctx, 18, -108, 70, { h: 13, roof: true });
     },
     raiden_ryogoku_hotarubi(ctx, w) {
         const { g, rnd } = ctx;
@@ -292,8 +360,8 @@ const EDO = {
         ctx.live.fireflies.push({ x0: bx0, x1: bx1, y0: -36, y1: -4 });
         for (const u of [0.32, 0.68]) ctx.live.lanterns.push(chochin(g, ctx.gl, lerp(bx0, bx1, u), -42 + Math.abs(u - 0.5) * 8, rnd, { r: 3.4, h: 8, red: true, thr: 0.12 }));
         // 光の版元: a print shop selling glowing prints, prints hung in the open front
-        const m = machiya(ctx, bx1 + 6, w / 2 - 4, { task: 'sew', noren: '#7a2e3a', label: '版元', storeys: 2 });
-        for (let i = 0; i < 4; i++) { const x = lerp(m.sx0 + 4, m.sx1 - 10, i / 3); S(g, rect(x, -m.H1 + 12, x + 7, -m.H1 + 22), SP * 0.5); P(g, `M${f(x + 1.4)} ${f(-m.H1 + 18)} q2 -3 4 0`, SP * 0.35); }
+        const m = machiya(ctx, bx1 + 6, w / 2 - 4, { task: 'sew', noren: '#7a2e3a', label: '版元', storeys: 2, style: 'kuro', cloth: '#2f5580' });
+        for (let i = 0; i < 4; i++) { const x = lerp(m.sx0 + 4, m.sx1 - 10, i / 3); C(g, rect(x, -m.H1 + 26, x + 8, -m.H1 + 38), ['#f0c9a0', '#9fc0c8', '#e8b4a8', '#cfd6a8'][i], SP * 0.5); P(g, `M${f(x + 1.4)} ${f(-m.H1 + 34)} q2 -4 5 0`, SP * 0.35); }
         sign(ctx, bx1 + 14, -m.H1 + 4, 10, { vertical: true, h: 40, colour: '#2c2a2a', light: true });
     },
     raiden_kunitomo_nichirin(ctx, w) {
@@ -301,7 +369,7 @@ const EDO = {
         // 日輪鏡の櫓: an open tower with a sun mirror and a telescope on its deck
         const tx = -w * 0.18;
         P(g, `M${f(tx - 24)} 0 L${f(tx - 14)} -110 M${f(tx + 24)} 0 L${f(tx + 14)} -110 M${f(tx - 21)} -36 L${f(tx + 21)} -36 M${f(tx - 18)} -72 L${f(tx + 18)} -72 M${f(tx - 21)} -36 L${f(tx + 18)} -72 M${f(tx + 21)} -36 L${f(tx - 18)} -72 M${f(tx - 24)} 0 L${f(tx + 21)} -36 M${f(tx + 24)} 0 L${f(tx - 21)} -36`, SP * 0.9);
-        S(g, rect(tx - 26, -114, tx + 26, -108));
+        M(g, rect(tx - 26, -114, tx + 26, -108), 'wood');
         P(g, `M${f(tx - 26)} -114 L${f(tx - 26)} -122 L${f(tx + 26)} -122 L${f(tx + 26)} -114 M${f(tx - 18)} -114 l0 -8 M${f(tx - 6)} -114 l0 -8 M${f(tx + 6)} -114 l0 -8 M${f(tx + 18)} -114 l0 -8`, SP * 0.6);
         const mirror = C(g, oval(tx - 10, -136, 10, 10), '#e8d48a');
         P(g, `${oval(tx - 10, -136, 6, 6)} M${f(tx - 10)} -126 L${f(tx - 10)} -114`, SP * 0.5);
@@ -310,10 +378,8 @@ const EDO = {
         P(g, `M${f(tx + 12)} -122 L${f(tx + 10)} -114 M${f(tx + 14)} -122 L${f(tx + 18)} -114`, SP * 0.6);
         // 気密の口金蔵: a white plaster storehouse
         const kx0 = w * 0.08, kx1 = w / 2 - 8;
-        S(g, wallRect(kx0, -64, kx1, 0, 0.5));
-        P(g, `M${f(kx0)} -18 L${f(kx1)} -18 M${f(kx0)} -14 L${f(kx1)} -14`, SP * 0.6);
-        const nm = []; for (let x = kx0 + 3; x < kx1; x += 6) nm.push(`M${f(x)} -14 l3 -4 l3 4`); P(g, nm.join(' '), SP * 0.4);
-        S(g, rect((kx0 + kx1) / 2 - 9, -44, (kx0 + kx1) / 2 + 9, -18), SP * 0.9);
+        M(g, wallRect(kx0, -64, kx1, 0, 0.5), 'plaster'); namako(g, kx0 + 0.4, -20, kx1 - 0.4, 0, 6);
+        M(g, rect((kx0 + kx1) / 2 - 11, -46, (kx0 + kx1) / 2 + 11, 0), 'plaster', SP * 0.9); M(g, rect((kx0 + kx1) / 2 - 7, -42, (kx0 + kx1) / 2 + 7, 0), 'woodD', SP * 0.8);
         win(ctx, kx0 + 8, -56, kx0 + 18, -48, 'mushiko', { thr: 0.3 });
         tileRoof(g, { x0: kx0 - 6, x1: kx1 + 6, eave: -64, ridge: -86, inset: 14, tile: 5 });
         // 伊能測線の起点石: a survey stone
@@ -322,10 +388,10 @@ const EDO = {
     },
     raiden_hisashige_kobo(ctx, w) {
         const { g, rnd } = ctx;
-        const m = machiya(ctx, -w / 2 + 6, w / 2 - 36, { task: 'hammer', noren: '#4f6b55', label: '時計', upper: 'shoji', door: 'none' });
+        const m = machiya(ctx, -w / 2 + 6, w / 2 - 36, { task: 'hammer', noren: '#4f6b55', label: '時計', upper: 'shoji', door: 'none', style: 'shiro' });
         // 親時計の間: the master clock stands in the open room, its hand walking the 刻
         const cx = lerp(m.sx0, m.sx1, 0.78);
-        S(g, `M${f(cx - 11)} -12 L${f(cx - 9)} -40 L${f(cx + 9)} -40 L${f(cx + 11)} -12Z`, SP * 0.9);
+        M(g, `M${f(cx - 11)} -12 L${f(cx - 9)} -40 L${f(cx + 9)} -40 L${f(cx + 11)} -12Z`, 'wood', SP * 0.9);
         ctx.live.dials.push(kokuDial(g, cx, -50, 10));
         S(g, `M${f(cx - 12)} -60 L${f(cx)} -66 L${f(cx + 12)} -60Z`, SP * 0.8);
         const pend = P(g, '', SP * 0.7), bob = S(g, '', SP * 0.6);
@@ -831,7 +897,7 @@ function dress(entry, ctx, before) {
 function buildEdo(ctx, w) {
     const fn = EDO[ctx.d.id];
     if (fn) return fn(ctx, w);
-    machiya(ctx, -w / 2 + 6, w / 2 - 6, { task: ctx.pick(['abacus', 'sew', 'write']), noren: ctx.pick(['#34507a', '#7a2e3a', '#4f6b55']) });
+    machiya(ctx, -w / 2 + 6, w / 2 - 6, { task: ctx.pick(['abacus', 'sew', 'write']), noren: ctx.pick(['#34507a', '#7a2e3a', '#4f6b55']), style: ctx.pick(['kuro', 'shiro', 'wood']), cloth: '#2f5580', butt: true });
     sign(ctx, 0, -120, 60);
 }
 
