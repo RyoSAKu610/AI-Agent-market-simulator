@@ -7,7 +7,7 @@ echo "› 江戸前 Edomae: pure logic (ring layout, 万世時計 day, planted f
 node tools/edomae.test.mjs
 
 echo "› Edomae module syntax"
-for f in js/*.js js/lib/*.js; do
+for f in js/*.js js/lib/*.js js/solid/*.js js/solid/places/*.js; do
   # ES modules (import/export, top-level await), so check them as modules
   node --input-type=module --check < "$f"
 done

@@ -1,5 +1,9 @@
 # Third-party code in 江戸前 Edomae
 
+The 3D view loads **three.js** 0.187.0 (Copyright © 2010–2026 three.js authors, MIT License —
+https://github.com/mrdoob/three.js/blob/dev/LICENSE) from jsDelivr by exact version; no copy is kept here.
+Its models, textures and scenes are all made by the code in `js/solid/`.
+
 `js/lib/ink.js`, `js/lib/gait.js`, `js/lib/motion.js` and `js/lib/daynight.js` are
 plain-JavaScript ports (types stripped, same API) of `lib/ink.ts`, `lib/gait.ts`,
 `lib/motion.ts` and `lib/daynight.ts` from **line-art-animation** by JDhruv14 —

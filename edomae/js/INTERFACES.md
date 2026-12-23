@@ -44,5 +44,21 @@ vistas.js    createVistas(…): the sixteen landscapes; a scene gets v with v.la
 underworld.js drawUnder({ g, gl, entry, rnd, R, toy, anim }): the earth under a street, one painter per family (UNDER_FAMILIES)
 edoscape.js createEdoscape(root, glow, defs, layout, { hanabi }) → { presence(view), draw(...), flashLit }; also kura, townhouse, hinomi, namako
 edostreet.js createEdoStreet({ back, front, shadeLayer, glow, layout, R }) → { reflect(built), setLamps(fn), update(...) }
+residents.js and duet.js take two more options for the 3D view: `figure` (what a body is; default createFigure) and `frame.at(person, fx, fy, mid)` (where a point of a
+             figure falls on the page); `view.place` limits who counts as seen to one place
+
+// 3D (js/solid/): metres; x along the street from the middle of the place, z towards the viewer, 30 layout units to a metre
+forms.js     pure. FORMS.person|beast|bird|fish|dogu|… (options) → { pos, nor, col, surf, idx, bone, wt }; BONES[kind](options) → joints; q = coarseness
+workshop.js  openWorkshop(count), make(kind, options) → promise of the same, cut in a worker and made once; progress() → [done, asked]
+wardrobe.js  pure. WEAR[residentId], TOWN[placeId], BEAST[name], CREATURE[creatureId], STREET[placeId]
+folk.js      shape(kind, options) → geometry; Person / Beast / Bird / Fish / Wings (geo, options) → .root, .pose(…), .lamp(l), .fade, .drop()
+yard.js      Yard: box, tube, turn, sheet, crown, lamp, mover(x, y, z, build, move(o, t, env)) …; high(x, z), lampAt(x, y, z), lamps, trees, waters
+place.js     raise(plan, stage, { W, sekki, lite, seed, info, pause }) → { group, y, enter(), leave(), frame(t, dt, { tau, near }), drop() }
+stage.js     openStage(host, { lite }) → { scene, camera, hour(tau, sekki, rain), light(x, moving), weather(x, kinds), use(waters), draw(), size(w, h), ratio, setRatio }
+street.js    createStreet({ stage, layout, W, lite, feed, words }) → { use(residents), enter(place, entry, half), leave(), update(t, dt), pick(px, py, project), folk, beasts }
+             and the `town` that residents.js and duet.js ask for (weather, gather, disperse, laugh, residentTrade)
+play.js      createPlay({ stage, lite, still }) → { find, shake(tree), flare(lamp), splash(x, y, z), hanabi(…), update(dt, height) }
+app.js       open(): the page; window.__edomae = { street, residents, duets, stage, play, travel(placeId), zoom(k), tap(x, y), here, view, fps, … }
+
 sky.js, life.js, main.js — sky and night train; creatures by kind, fireflies, petals; the page (flags ?debug ?tau ?speed ?at, window.__edomae)
 ```

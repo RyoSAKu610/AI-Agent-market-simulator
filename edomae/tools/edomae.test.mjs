@@ -1,4 +1,4 @@
-// 江戸前 Edomae: the pure logic behind the line-art globe.
+// 江戸前 Edomae: the pure logic behind the 3D streets and the line-art globe.
 // Run: node edomae/tools/edomae.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const WM = await load('edomae/js/watermath.js');
 const MAT = await load('edomae/js/materials.js');
 const TK = await load('edomae/js/talk.js');
 const BT = await load('edomae/js/banter.js');
+const FM = await load('edomae/js/solid/forms.js');
+const WD = await load('edomae/js/solid/wardrobe.js');
 
 const read = stem => JSON.parse(readFileSync(new URL('../../zipangu/world/' + stem + '.json', import.meta.url), 'utf8'));
 const W = buildWorld(Object.fromEntries(['world', 'eras', 'realms', 'districts', 'creatures', 'goods', 'currencies', 'agents', 'events', 'library'].map(k => [k, read(k)])));
@@ -361,6 +363,30 @@ assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is determinist
     }
     // the day and night looks themselves are left exactly as they were
     for (const tau of [0.3, 0.5, 0.62, 0.9, 0.95, 0.05]) { const P = warm(palette(tau)); assert.equal(legible(P), P, `τ=${tau} unchanged`); }
+}
+
+// ---------------------------------------------------------------- the 3D view: everybody has a body, clothes and a place
+{
+    const text = path => readFileSync(new URL('../js/' + path, import.meta.url), 'utf8'), places = W.places.map(p => p.id), shapes = new Set(Object.keys(FM.FORMS));
+    const signs = new Set([...text('solid/folk.js').split('export const SIGNS = {')[1].split('\n};')[0].matchAll(/^    (\w+): T =>/gm)].map(m => m[1]));
+    assert.ok(signs.size >= 10, 'the gestures are found');
+    for (const a of [...W.agents.map(a => a.id), 'kita']) { const w = WD.WEAR[a]; assert.ok(w, `${a} has clothes`); assert.ok(signs.has(w.sig), `${a}: gesture ${w.sig}`); assert.ok(shapes.has(w.form || 'person'), a); }
+    assert.equal(new Set(W.agents.map(a => JSON.stringify(WD.WEAR[a.id]))).size, W.agents.length, 'no two residents are dressed alike');
+    for (const id of places) { assert.ok(WD.TOWN[id]?.length >= 4, `${id} has townsfolk`); for (const k of WD.STREET[id]) assert.ok(WD.BEAST[k], `${id}: ${k}`); }
+    for (const [k, b] of Object.entries(WD.BEAST)) assert.ok(shapes.has(b[0]), k);
+    const styles = ['flit', 'dart', 'graze', 'perch', 'float', 'swim', 'sky'];
+    for (const c of W.creatures) { const q = WD.CREATURE[c.id]; assert.ok(q, `${c.id} has a shape`); assert.ok(['wings', 'wisp'].includes(q[0]) || WD.BEAST[q[0]], c.id); assert.ok(styles.includes(q[1]), `${c.id}: ${q[1]}`); }
+
+    // a body: feet on the ground, a head on top, weights that add up, and skin on every bone (upper arms and thighs too)
+    const measure = (kind, o) => { const g = FM.FORMS[kind](o), n = g.pos.length / 3; let lo = 9, hi = -9; const on = new Map(); for (let i = 0; i < n; i++) { lo = Math.min(lo, g.pos[i * 3 + 1]); hi = Math.max(hi, g.pos[i * 3 + 1]); let sum = 0; for (let k = 0; k < 4; k++) { const w = g.wt[i * 4 + k]; sum += w; if (w > 0.3) on.set(g.bone[i * 4 + k], (on.get(g.bone[i * 4 + k]) || 0) + 1); } assert.ok(Math.abs(sum - 1) < 0.02, `${kind}: weights add up (${sum})`); } for (const k of ['pos', 'nor', 'col']) assert.ok(g[k].every(Number.isFinite), `${kind}.${k} is finite`); assert.ok(g.idx.every(i => i < n)); return { lo, hi, on, n }; };
+    for (const id of ['hakuuchi', 'yaji_kita', 'pixel', 'kitsune']) { const m = measure('person', { ...WD.WEAR[id], q: 3 }); assert.ok(m.lo > -0.05 && m.lo < 0.05, `${id} stands on the ground (${m.lo.toFixed(3)})`); assert.ok(m.hi > 1.5 && m.hi < 2.6, `${id} is ${m.hi.toFixed(2)} m to the top`); for (const [name, b] of Object.entries(FM.BONE)) assert.ok(m.on.get(b) > 5, `${id}: the ${name} has a body`); }
+    for (const k of ['cat', 'crane', 'koi']) { const [kind, o] = WD.BEAST[k], m = measure(kind, { ...o, q: 2 }); assert.ok(m.n > 100 && m.hi > m.lo, k); }
+
+    // the page: eighteen plans, one library at a fixed version, and a failure that is told, not hidden
+    const app = text('solid/app.js'), plans = [...app.split('const PLANS = {')[1].split('}')[0].matchAll(/(\w+): '(\w+)'/g)]; assert.deepEqual(new Set(plans.map(m => m[1])), new Set(places), 'a plan for every place');
+    for (const [, id, file] of plans) assert.ok(text(`solid/places/${file}.js`).includes(`export const ${id} = `), `${file}.js draws ${id}`);
+    assert.match(text('solid/gl.js'), /https:\/\/cdn\.jsdelivr\.net\/npm\/three@\d+\.\d+\.\d+\//); assert.match(text('start.js'), /view=line/); assert.match(text('start.js'), /立体の町並みを開けませんでした/);
+    for (const f of ['solid/app.js', 'solid/street.js', 'solid/play.js', 'start.js']) assert.ok(!/(local|session)Storage\s*(\.\w|\[)/.test(text(f)), `${f} saves nothing`);
 }
 
 console.log(`edomae: ${L.places.length} places, ${slots.length} districts on a ring of radius ${Math.round(L.R)}; tauOf, warm contrast, planted feet, ${keys.size} distinct residents, headlines, money, ${withPets} companions, framing and water ok`);

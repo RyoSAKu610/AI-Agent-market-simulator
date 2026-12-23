@@ -2,7 +2,26 @@
 
 ## 日本語
 
-万華京ジパングの世界を、横から見た線画の地球として描く別プロジェクトです。地球をドラッグで回すと、
+万華京ジパングの十八の時片を、立体の町並みで歩く別プロジェクトです。左右にドラッグすると通りを歩き、町の端まで行くと
+金の源氏雲がかかって、となりの時片へ移ります。上下キーやつまむ操作で、人の顔が見えるところまで寄れます。
+
+- **十八の町** — 江戸の橋と堀、縄文の森、平安の都、明治の煉瓦街、昭和の空中住居、竜宮の海の底、月の都。家も木も人も、画像や
+  外部モデルを使わず、すべてコードで形を作っています。光と影、水の映り込み、瓦や布の質感つきです。
+- **季節と天気** — 二十四節気が進むと、梅、桜、新緑、盛夏、紅葉、冬枯れ、雪と、木々も屋根も空気も変わります。雨の日は傘をさします。
+- **三十二人の住人** — 体つきも着物も持ちものもひとりずつ違います。商い、考え、旅に出るのは `zipangu/` の自律経済のとおりです。
+  下の時片の列には、いま住人が何人いるかが出ます。ふれると返事やねがいを話します。
+- **住人どうしの掛け合い** — 行きあうと歩み寄り、縦書きの吹き出しで話しだします。縁のある163組に、ふたりだけのやりとりがあります。
+  ひとりにふれ、続けて近くのひとりにふれると、引き合わせられます。せりふは架空の住人のための創作です。
+- **銭が手から手へ** — 住人が商うと、店番とのあいだで銭と品物が渡り、経済の実際の金額が浮かびます。桜の森では値をつけません。
+- **さわって遊ぶ** — 木にふれると花や葉が舞い、水にふれると輪がひろがって魚が跳ね、灯りは火の粉を上げます。建物にふれると
+  その町と見どころの話が出ます。猫、犬、鹿、鶴や、この世界の生きものも歩いて（泳いで）います。
+- **夜と花火** — 不定時法の万世時計に合わせて灯りがともります。川開きの季節の夜、江戸では炭の橙だけの和火が上がります。
+
+以前の線画の地球は、右上の「線画で見る」（`?view=line`）に残してあります。
+
+### 線画の地球（`?view=line`）
+
+地球をドラッグで回すと、
 十の時代と八つの異界が地平線の向こうから現れます。景色は史実に縛られません。雲くじらが泳ぎ、天守はぜんまいで回ります。
 
 - **十八の時片** — どの時片にも、霞の奥まで重なる遠景、素材ごとに塗り分けた町並み、地面の下の世界（冬眠中のクマ、
@@ -35,12 +54,28 @@
 確認用のURLフラグ：`?debug`（`window.__step(秒)` で1/60秒ずつ進める）、`?tau=0.5`（時刻の色を固定）、
 `?speed=N`（経済の速さ）、`?at=<placeId>`（その時片から始める）、
 `?rain=1|0`（雨を固定）、`?hanabi=1`（季節外れでも花火を上げる）。
+立体の画面だけ：`?sekki=0…23`（季節を固定）、`?lite=1|0`（軽い描画／すべての描画）。
 
-**つぎに**：季節ごとの景色／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
+**つぎに**：GPU のあるパソコンと実際のスマホで速さを確かめる／線画の仕掛け（130種）のうち、立体に合うものを移す。
 
 ## English
 
-A separate spin-off that draws the world of Kaleidoscope Zipangu as a line-art globe seen from the side.
+A separate spin-off: walk the eighteen time-slices of Kaleidoscope Zipangu as streets in 3D. Drag to stroll; at the end of a
+place the gold clouds of a folding screen close and open again on the next. Pinch, or use the up and down keys, to come close.
+
+- **Eighteen towns**, built entirely in code (no images or imported models): bridges and canals of Edo, a Jōmon wood, a Heian
+  capital, Meiji brick, Shōwa capsule towers, the sea floor of the Dragon Palace, the Moon.
+- **Seasons and weather** follow the twenty-four solar terms: plum, cherry, fresh green, high summer, maple, bare branches, snow.
+- **Thirty-two residents**, each with their own build, clothes and burden, moved by `zipangu/`'s autonomous economy. The row of
+  places shows how many are in each just now. They stop and talk (in Japanese); tap one and then another to bring them together.
+- **Money changes hands** with the keepers, at the economy's real amounts. The cherry forest asks no price.
+- **Things answer a touch**: trees let go of petals or leaves, water rings and a fish leaps, lanterns throw sparks, houses tell
+  you about their quarter. On nights in the river season Edo has charcoal-orange fireworks.
+
+The earlier line-art globe is kept at `?view=line`.
+
+### The line-art globe (`?view=line`)
+
 Drag to turn it and the ten eras and eight realms come over the horizon. The scenery is not bound by the
 historical record: a whale swims in the clouds, and a castle turns by clockwork.
 
@@ -79,9 +114,9 @@ historical record: a whale swims in the clouds, and a castle turns by clockwork.
   Railway crosses the night sky.
 
 Run it: serve the repository root (`python3 -m http.server`) and open `/edomae/`. Flags: `?debug`,
-`?tau=0.5`, `?speed=N`, `?at=<placeId>`, `?rain=1|0`, `?hanabi=1` (fireworks out of season). Checks: `bash edomae/tools/check.sh`.
+`?tau=0.5`, `?speed=N`, `?at=<placeId>`, `?rain=1|0`, `?hanabi=1` (fireworks out of season); in 3D also `?sekki=0…23` and `?lite=1|0`. Checks: `bash edomae/tools/check.sh`.
 
-**Next:** seasons in the landscape; confirm 60 fps on a GPU-backed device
-and find a lighter way to do the ink wobble.
+**Next:** measure the speed on a GPU-backed computer and on real phones; bring over those of the line-art view's 130 things to
+touch that suit the 3D streets.
 
 Module contracts: [`js/INTERFACES.md`](js/INTERFACES.md). Third-party code: [`THIRD_PARTY.md`](THIRD_PARTY.md).
