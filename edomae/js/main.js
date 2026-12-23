@@ -141,7 +141,16 @@ for (const entry of layout.places) {
         const nw = live.windows.length, nl = live.lanterns.length;
         const before = { waters: live.waters.length, blossoms: live.blossoms.length, fireflies: live.fireflies.length };
         const drnd = seeded(d.seed);
-        buildDistrict(d, { g, gl, hl, rnd: drnd, pick: arr => arr[Math.floor(drnd() * arr.length)], live, W });
+        // something on the street that answers a tap: v is 1 at the tap and falls to 0, n counts the taps, since is seconds after it
+        const toy = (node, title, line, { fall = 0.5 } = {}) => {
+            const q = { v: 0, n: 0, since: 99, fall };
+            node.classList.add('toy');
+            node.addEventListener('pointerup', e => { if (e.__dragged) return; q.v = 1; q.n++; q.since = 0; showToy({ id: `${d.id}/${title}`, title, line: typeof line === 'function' ? line(q.n) : line, place: entry }); });
+            live.toys.push(q); return q;
+        };
+        const nt = live.toys.length, na = live.anims.length;
+        buildDistrict(d, { g, gl, hl, rnd: drnd, pick: arr => arr[Math.floor(drnd() * arr.length)], live, W, toy });
+        live.acts.push({ s: d.s, w: d.w / 2 + 30, toys: live.toys.slice(nt), fns: live.anims.slice(na) });
         for (const w of live.windows.slice(nw)) w.at = d.s;
         for (const l of live.lanterns.slice(nl)) l.at = d.s;
         // the exact extent of each piece of water, in the place's frame (koi swim and jump only there)
@@ -455,6 +464,7 @@ function drawRain(rain, dt) {
     if (n || rainPath.getAttribute('d')) rainPath.setAttribute('d', rainBuf.join(''));
 }
 
+const toyEnv = { t: 0, dt: 0, wind: 0, night: 0, lamp: 0 };
 function drawPlace(pl, t, dt) {
     const L = pl.live;
     if (Math.abs(P.inkT - pl.lastInk) > 0.01) { pl.lastInk = P.inkT; for (const [n, c] of pl.tints) n.setAttribute('fill', nightTint(c, P)); }
@@ -498,6 +508,12 @@ function drawPlace(pl, t, dt) {
     for (const s of L.spinners) { s.a += (s.speed || 2.2) * (1 + Math.abs(wind.value)) * dt; s.g.setAttribute('transform', `translate(${f(s.x)} ${f(s.y)}) rotate(${f(s.a * 57.3)})`); }
     for (const s of L.signals) { const o = 0.2 + 0.8 * Math.max(P.night, smooth(0.3, 0.6, P.lamp)); s.glow.setAttribute('opacity', f(o)); }
     for (const n of L.neon) n.n.setAttribute('opacity', f(0.55 + 0.45 * smooth(0.2, 0.5, P.lamp) * (Math.sin(t * 13 + n.ph) > -0.95 ? 1 : 0.3)));
+    Object.assign(toyEnv, { t, dt, wind: wind.value, night: P.night, lamp: P.lamp });
+    for (const a of L.acts) {
+        if (Math.abs(arcDelta(view, a.s, LEN)) > half + a.w) continue;
+        for (const q of a.toys) { q.since += dt; if (q.v > 0) q.v = Math.max(0, q.v - dt * q.fall); }
+        for (const fn of a.fns) fn(toyEnv);
+    }
     pl.gate.draw(t, dt, P);
     pl.life.draw(t, dt, wind.value, P);
 }

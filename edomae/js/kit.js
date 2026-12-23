@@ -96,7 +96,7 @@ export function thatchRoof(g, { x0, x1, eave, ridge, inset = 18, round = 0.4, ca
     P(g, d.join(' '), SP * 0.4);
     P(g, `M${f(x0 + 2)} ${f(eave - 3)} Q${f(cx)} ${f(eave - 0.6)} ${f(x1 - 2)} ${f(eave - 3)}`, SP * 0.6);
     if (cap) {
-        S(g, `M${f(x0 + inset - 5)} ${f(ridge + 1)} Q${f(cx)} ${f(ridge - 3)} ${f(x1 - inset + 5)} ${f(ridge + 1)} L${f(x1 - inset + 3)} ${f(ridge - 4)} Q${f(cx)} ${f(ridge - 7.4)} ${f(x0 + inset - 3)} ${f(ridge - 4)}Z`, SP * 0.8);
+        M(g, `M${f(x0 + inset - 5)} ${f(ridge + 1)} Q${f(cx)} ${f(ridge - 3)} ${f(x1 - inset + 5)} ${f(ridge + 1)} L${f(x1 - inset + 3)} ${f(ridge - 4)} Q${f(cx)} ${f(ridge - 7.4)} ${f(x0 + inset - 3)} ${f(ridge - 4)}Z`, 'woodD', SP * 0.8);
         const k = [];
         for (let x = x0 + inset; x < x1 - inset; x += 9) k.push(`M${f(x)} ${f(ridge - 5)} l1.6 5.4`);
         P(g, k.join(' '), SP * 0.6);
@@ -362,31 +362,31 @@ export function cedar(g, x, h, rnd) {
     P(g, inner.join(' '), SP * 0.4);
 }
 
-export function blossomTree(g, x, h, rnd, { colour = '#e8a8bd', count = 70 } = {}) {
-    P(g, `M${f(x - 2.4)} 0 Q${f(x - 3)} ${f(-h * 0.45)} ${f(x - 10)} ${f(-h * 0.7)} M${f(x + 2.4)} 0 Q${f(x + 3)} ${f(-h * 0.5)} ${f(x + 12)} ${f(-h * 0.72)} M${f(x)} ${f(-h * 0.4)} Q${f(x + 1)} ${f(-h * 0.7)} ${f(x - 1)} ${f(-h * 0.86)}`, SP * 1.1);
-    const blobs = [[x - 12, -h * 0.78, h * 0.26], [x + 13, -h * 0.8, h * 0.24], [x, -h * 0.93, h * 0.28]];
-    for (const [cx, cy, r] of blobs) {
-        const pts = [];
-        for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2; const rr = r + 1.6 * Math.abs(Math.sin(a * 5.5)); pts.push([cx + rr * Math.cos(a), cy + rr * 0.74 * Math.sin(a)]); }
-        S(g, 'M' + pts.map(pt).join('L') + 'Z', SP * 0.75);
-    }
-    const fl = [], out = [];
+export function blossomTree(g, x, h, rnd, { count = 70 } = {}) {
+    M(g, `M${f(x - 7)} 0 Q${f(x - 3)} -4 ${f(x - 3.4)} ${f(-h * 0.3)} Q${f(x - 4)} ${f(-h * 0.5)} ${f(x - 13)} ${f(-h * 0.72)} L${f(x - 10)} ${f(-h * 0.73)} Q${f(x - 1)} ${f(-h * 0.56)} ${f(x)} ${f(-h * 0.46)} L${f(x - 1)} ${f(-h * 0.86)} L${f(x + 1.4)} ${f(-h * 0.86)} L${f(x + 2)} ${f(-h * 0.48)} Q${f(x + 6)} ${f(-h * 0.6)} ${f(x + 13)} ${f(-h * 0.74)} L${f(x + 15.4)} ${f(-h * 0.72)} Q${f(x + 6)} ${f(-h * 0.5)} ${f(x + 4)} ${f(-h * 0.3)} Q${f(x + 3)} -4 ${f(x + 8)} 0Z`, 'woodD', SP * 0.9);
+    P(g, `M${f(x - 1.4)} -4 q1.4 ${f(-h * 0.1)} 0 ${f(-h * 0.22)} M${f(x + 1.6)} -7 q-1 ${f(-h * 0.1)} 0.4 ${f(-h * 0.2)}`, SP * 0.4);
+    const blobs = [[x - 16, -h * 0.76, h * 0.25], [x + 17, -h * 0.78, h * 0.24], [x, -h * 0.9, h * 0.3], [x - 4, -h * 0.7, h * 0.16]];
+    const cloud = (cx, cy, r, k) => { const pts = []; for (let i = 0; i <= 44; i++) { const a = (i / 44) * Math.PI * 2, rr = r * k + 1.9 * Math.abs(Math.sin(a * 5.5 + cx)); pts.push([cx + rr * Math.cos(a), cy + rr * 0.74 * Math.sin(a)]); } return 'M' + pts.map(pt).join('L') + 'Z'; };
+    for (const [cx, cy, r] of blobs) M(g, cloud(cx, cy, r, 1), 'sakuraD', SP * 0.75);
+    F(g, blobs.map(([cx, cy, r]) => cloud(cx - r * 0.12, cy - r * 0.14, r, 0.74)).join(' '), 'sakura');
+    const fl = [], hi = [], out = [];
     for (let i = 0; i < count; i++) {
-        const [cx, cy, r] = blobs[i % 3], a = rnd(0, 6.28), d = Math.sqrt(rnd(0, 1)) * 0.92;
-        const px = cx + Math.cos(a) * r * d, py = cy + Math.sin(a) * r * 0.7 * d, s = rnd(0.7, 1.2);
+        const [cx, cy, r] = blobs[i % 3], a = rnd(0, 6.28), d = Math.sqrt(rnd(0, 1)) * 0.98;
+        const px = cx + Math.cos(a) * r * d, py = cy + Math.sin(a) * r * 0.74 * d, s = rnd(0.8, 1.5);
         out.push([px, py]);
-        fl.push(`M${f(px)} ${f(py - s)} l${f(s * 0.95)} ${f(s * 0.7)} l${f(-s * 0.4)} ${f(s * 1.1)} l${f(-s * 1.1)} 0 l${f(-s * 0.4)} ${f(-s * 1.1)}Z`);
+        (i % 3 ? fl : hi).push(`M${f(px)} ${f(py - s)} l${f(s * 0.95)} ${f(s * 0.7)} l${f(-s * 0.4)} ${f(s * 1.1)} l${f(-s * 1.1)} 0 l${f(-s * 0.4)} ${f(-s * 1.1)}Z`);
     }
-    C(g, fl.join(' '), colour, SP * 0.3);
+    M(g, fl.join(' '), 'coral', SP * 0.2); M(g, hi.join(' '), 'snow', SP * 0.2);
     return out;
 }
 
 export function roundTree(g, x, h, rnd, { leaves = true } = {}) {
-    P(g, `M${f(x - 1.6)} 0 Q${f(x - 2)} ${f(-h * 0.5)} ${f(x - 1)} ${f(-h * 0.62)} M${f(x + 1.6)} 0 Q${f(x + 2)} ${f(-h * 0.5)} ${f(x + 1)} ${f(-h * 0.62)}`, SP);
+    M(g, `M${f(x - 2.4)} 0 Q${f(x - 1.6)} ${f(-h * 0.5)} ${f(x - 1)} ${f(-h * 0.66)} L${f(x + 1)} ${f(-h * 0.66)} Q${f(x + 1.6)} ${f(-h * 0.5)} ${f(x + 2.4)} 0Z`, 'woodD', SP * 0.8);
     const r = h * 0.3, cy = -h * 0.72;
     const pts = [];
     for (let i = 0; i <= 36; i++) { const a = (i / 36) * Math.PI * 2; const rr = r + 1.4 * Math.sin(a * 7 + x); pts.push([x + rr * Math.cos(a), cy + rr * 0.86 * Math.sin(a)]); }
-    M(g, 'M' + pts.map(pt).join('L') + 'Z', 'leaf', SP * 0.8);
+    M(g, 'M' + pts.map(pt).join('L') + 'Z', 'leafD', SP * 0.8);
+    F(g, oval(x - r * 0.2, cy - r * 0.2, r * 0.7, r * 0.6), 'leaf');
     if (leaves) { const d = []; for (let i = 0; i < 16; i++) { const a = rnd(0, 6.28), dd = rnd(0, r * 0.8); d.push(`M${f(x + Math.cos(a) * dd)} ${f(cy + Math.sin(a) * dd * 0.8)} q1.2 -1 2.4 0`); } P(g, d.join(' '), SP * 0.4); }
 }
 
@@ -397,6 +397,7 @@ export function bamboo(g, x, h, rnd) {
         for (let y = -10; y > -hh; y -= 10) d.push(`M${f(bx - 1.4)} ${f(y)} l2.6 0`);
         for (let y = -hh * 0.55; y > -hh; y -= 8) d.push(`M${f(bx + 1)} ${f(y)} q5 -1 8 2 M${f(bx)} ${f(y - 3)} q-4 -1 -7 2`);
         P(g, d.join(' '), SP * 0.6);
+        M(g, Array.from({ length: 5 }, (_, i) => { const y = -hh * (0.56 + i * 0.09), s = i % 2 ? 1 : -1; return `M${f(bx + s)} ${f(y)} q${f(s * 6)} -3 ${f(s * 12)} 2 q${f(-s * 6)} 2 ${f(-s * 12)} -2Z`; }).join(' '), 'leaf', SP * 0.35);
     }
 }
 
