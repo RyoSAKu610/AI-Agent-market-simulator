@@ -167,7 +167,6 @@ for (const entry of layout.places) {
         for (const [bx, by] of live.blossoms.slice(before.blossoms)) blossoms.push([bx * c - (by - R) * s, bx * s + (by - R) * c]);
         for (const fz of live.fireflies.slice(before.fireflies)) fireflies.push({ ...fz, base: u });
     }
-    groundAfter(pg, entry, live, rnd);
     const tu = entry.torii - entry.s0;
     const tg = el('g', { transform: `${at(tu)} translate(0 3)` }, pg);
     const tgl = el('g', { transform: `${at(tu)} translate(0 3)` }, pgl);
@@ -186,27 +185,6 @@ for (const entry of layout.places) {
 
 // what lies under each place, drawn once its buildings are known: a well shaft under every
 // well, the bed of every river and pond, a cellar with jars under storehouses
-function groundAfter(pg, entry, live, rnd) {
-    if (entry.family === 'edo') return;            // Edo stands on its quay (edostreet.js), not on cut-away earth
-    const ringPt = (u, r) => { const a = u / R; return [Math.sin(a) * r, -Math.cos(a) * r]; };
-    const ink = [], tone = [];
-    for (const s of live.wellsAbs) {
-        const u = s - entry.s0, top = R - 24, bot = R - 64;
-        for (const dx of [-6, 6]) ink.push(`M${pt(ringPt(u + dx, top))} L${pt(ringPt(u + dx, bot))}`);
-        for (let r = top - 5; r > bot; r -= 5) ink.push(`M${pt(ringPt(u - 6, r))} L${pt(ringPt(u - 2, r))} M${pt(ringPt(u + 1, r - 2.5))} L${pt(ringPt(u + 6, r - 2.5))}`);
-        tone.push(`M${pt(ringPt(u - 6, bot + 6))} L${pt(ringPt(u + 6, bot + 6))} L${pt(ringPt(u + 6, bot))} L${pt(ringPt(u - 6, bot))}Z`);
-        ink.push(`M${pt(ringPt(u - 4, bot + 4))} q3 -1 6 0`);
-    }
-    for (const sf of live.surfaces) {
-        const off = sf.u - entry.s0, a = off + sf.x0, b = off + sf.x1;
-        // the river bed: a scooped line under the street with pebbles along it
-        const pts = []; for (let u = a; u <= b; u += 4) { const k = (u - a) / Math.max(1, b - a); pts.push(pt(ringPt(u, R - 26 - 10 * Math.sin(Math.PI * k)))); }
-        ink.push('M' + pts.join('L'));
-        for (let i = 0; i < (b - a) / 7; i++) { const u = a + rnd() * (b - a), k = (u - a) / Math.max(1, b - a), [x, y] = ringPt(u, R - 27 - 10 * Math.sin(Math.PI * k) + rnd() * 3); ink.push(oval(x, y, 1.6 + rnd() * 1.4, 1 + rnd())); }
-    }
-    if (tone.length) el('path', { d: tone.join(' '), fill: '#8fa9b0', stroke: 'none', 'data-tint': '#8fa9b0', opacity: 0.8 }, pg);
-    if (ink.length) el('path', { d: ink.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.55, opacity: 0.7, 'stroke-linecap': 'round' }, pg);
-}
 
 // street paving and a little of each place's ground, so the globe visibly turns
 function groundFor(pg, entry, rnd) {

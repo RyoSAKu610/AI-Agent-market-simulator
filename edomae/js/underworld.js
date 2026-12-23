@@ -22,7 +22,7 @@ export function drawUnder({ g, gl, entry, rnd, R, toy, anim }) {
         at: (u, d, parent = g) => el('g', { transform: place(u, d) }, parent),
         /** a band of soil between two depths, its edges wavering */
         band(d0, d1, mat, { wave = 2, ink = 0.5, op = 1 } = {}) {
-            const top = [], bot = [], n = Math.ceil(span / 14), ph = rnd() * 6;
+            const top = [], bot = [], n = Math.ceil(span / 7), ph = rnd() * 6;
             const edge = (d, u, k) => d + Math.sin(u * 0.045 + ph + k) * wave + Math.sin(u * 0.13 + k * 2) * wave * 0.4;
             for (let i = 0; i <= n; i++) { const u = span * i / n; top.push(pt(ring(u, edge(d0, u, 0)))); bot.unshift(pt(ring(u, edge(d1, u, 1.7)))); }
             const n0 = F(g, `M${top.join('L')}L${bot.join('L')}Z`, mat); if (op < 1) n0.setAttribute('opacity', op);

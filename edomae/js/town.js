@@ -96,7 +96,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
         // everyone has a body of their own
         look.build = lerp(0.86, 1.26, u('build') * u('build2') * 1.6 > 1 ? 1 : u('build') * u('build2') * 1.6); look.head = lerp(0.98, 1.18, u('head')); look.scale = look.scale * lerp(0.92, 1.1, u('tall'));
         if (fk) {
-            const main = one(fk.c, 'fc'), hat = one(fk.h, 'fh');
+            const main = fk.c[(all.length * 2 + Math.floor(u('fc') * 2)) % fk.c.length], hat = fk.h[all.length % fk.h.length];     // in turn, so no street repeats itself
             look.main = main; if (look.garment === 'hakama' || look.garment === 'kimono' || look.garment === 'robe') look.sub = one(fk.c.filter(c => c !== main), 'fs');
             look.accent = one(fk.c.filter(c => c !== main), 'fa');
             if (hat) { look.hat = hat; if (look.hair === 'topknot' || look.hair === 'bun') look.hair = 'short'; }

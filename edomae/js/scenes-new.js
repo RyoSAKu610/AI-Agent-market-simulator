@@ -83,8 +83,20 @@ export const SCENES_NEW = {
         build(v) {
             const { rnd } = v;
             // the aurora hangs behind everything after dark
-            const ag = v.air(0), au = [['neonG', 0], ['neonC', 1.6], ['neonP', 3.1]].map(([m, p]) => { const n = F(ag, '', m); return [n, p]; });
-            v.anim(({ t, night, VW, top }) => { ag.setAttribute('opacity', f(night * 0.34)); if (night < 0.02) return; for (const [n, p] of au) { const a = [], b = []; for (let i = 0; i <= 14; i++) { const x = VW * i / 14, y = top + 30 + p * 12 + Math.sin(i * 0.7 + t * 0.22 + p) * 17 + Math.sin(i * 1.7 - t * 0.13) * 7; a.push(`${f(x)} ${f(y)}`); b.unshift(`${f(x)} ${f(y - 34 - 12 * Math.sin(i * 1.1 + t * 0.3 + p))}`); } n.setAttribute('d', `M${a.join(' L')} L${b.join(' L')}Z`); } });
+            // three curtains, each hung in four lengths so that it thins out as it climbs
+            const ag = v.air(0), au = [['neonG', 0], ['neonC', 1.7], ['neonP', 3.3]].flatMap(([m, p]) => [12, 26, 44, 66].map((h, k) => { const n = F(ag, '', m); n.setAttribute('opacity', f(0.42 - k * 0.09)); return [n, p, h]; })); let odd = 0;
+            v.anim(({ t, night, VW, top }) => {
+                ag.setAttribute('opacity', f(night * 0.62)); if (night < 0.02 || (odd ^= 1)) return;
+                const n = Math.ceil(VW / 16);
+                for (const [q, p, h] of au) {
+                    const a = [], b = [];
+                    for (let i = 0; i <= n; i++) {
+                        const u = i / 42 * 14, x = VW * i / n, y = top + 62 + p * 9 + Math.sin(u * 0.62 + t * 0.2 + p) * 19 + Math.sin(u * 1.55 - t * 0.12 + p) * 7;
+                        a.push(`${f(x)} ${f(y)}`); b.unshift(`${f(x + 4)} ${f(y - h * (0.72 + 0.28 * Math.sin(u * 2.3 + t * 0.5 + p)))}`);
+                    }
+                    q.setAttribute('d', `M${a.join('L')}L${b.join('L')}Z`);
+                }
+            });
             const far = v.layer(0.12, 0.85, 0.58, -34), fg = far.at(0);
             peak(fg, -190, 460, 160, 'yama', { rnd, snow: 0.45, skew: 26 }); ridge(fg, -780, 780, hills(rnd, 22, 60, 140), 'moss', { folds: 14, rnd });
             // the observatory on its hill

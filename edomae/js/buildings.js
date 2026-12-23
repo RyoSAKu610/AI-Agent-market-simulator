@@ -19,6 +19,7 @@ import { createBoat, createFrog, createTub, createBucket } from './waterlife.js'
 import { signName } from './layout.js';
 import { namako } from './edoscape.js';
 import { createFamilies } from './eras.js';
+import { edoToys } from './edotoys.js';
 
 const lm = d => (d.landmarks || []).map(l => l.name_ja || '').join(' ') + ' ' + (d.name_ja || '') + ' ' + (d.summary || '');
 const has = (d, ...w) => { const s = lm(d); return w.some(x => s.includes(x)); };
@@ -884,7 +885,7 @@ function dress(entry, ctx, before) {
     if (L.swing.length + L.banners.length + L.norens.length === before.sw) {
         const grp = G(g);
         P(grp, 'M-3 0 L-3 3 M3 0 L3 3', SP * 0.4);
-        if (['meiji', 'taisho', 'showa', 'reiwa', 'ginga'].includes(fam)) { M(grp, rect(-6, 3, 6, 10), 'wood', SP * 0.6); P(grp, 'M-4 6.5 l8 0', SP * 0.4); }
+        if (['meiji', 'taisho', 'showa'].includes(fam)) { M(grp, rect(-6, 3, 6, 10), 'wood', SP * 0.6); P(grp, 'M-4 6.5 l8 0', SP * 0.4); }
         else { C(grp, 'M-2.4 3 Q-3 8 0 9 Q3 8 2.4 3Z', '#3a6a9a', SP * 0.5); P(grp, 'M0 9 L0 14', SP * 0.35); S(grp, rect(-1.4, 14, 1.4, 18), SP * 0.35); }
         L.swing.push({ grp, x: ox + 26, y: -44, p: { a: 0, v: 0, ph: rnd() * 6 }, k: 11 });
         P(g, `M${f(ox + 20)} -44 L${f(ox + 32)} -44`, SP * 0.7);
@@ -897,7 +898,7 @@ function dress(entry, ctx, before) {
 
 function buildEdo(ctx, w) {
     const fn = EDO[ctx.d.id];
-    if (fn) return fn(ctx, w);
+    if (fn) { fn(ctx, w); return edoToys(ctx, w); }
     machiya(ctx, -w / 2 + 6, w / 2 - 6, { task: ctx.pick(['abacus', 'sew', 'write']), noren: ctx.pick(['#34507a', '#7a2e3a', '#4f6b55']), style: ctx.pick(['kuro', 'shiro', 'wood']), cloth: '#2f5580', butt: true });
     sign(ctx, 0, -120, 60);
 }
