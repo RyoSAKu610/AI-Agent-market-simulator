@@ -50,13 +50,13 @@ export const ihatov = {
 };
 
 export const tono = {
-    mood: { haze: 1.55 },
+    mood: { haze: 1.2 },
     build(y) {
         const D = i => y.info.at(i), pool = D(1); C.land(y, (x, z) => soft(x, z, 0.14) - 1.3 * smooth(4.4, 2.4, Math.hypot((x - pool) * 0.75, (z - 3.6) * 0.8)) + smooth(-7, -15, z) * 2.6 * fbm(x * 0.12 + 9, 5, 3), (x, z) => (Math.abs(z + 0.4) < 1.3 && Math.abs(x - pool) > 1 ? '#94805e' : GREEN[y.phase])); y.waters.push({ x: pool, z: 4.4, w: 15, d: 13, y: -0.45, deep: '#10302a', shallow: '#4f7a68', flow: [0.12, 0.05], chop: 0.6 });
         // 曲り家: an L-shaped house, the stable under the same thatch
         y.at(D(0), 0, -5.4, 0, q => { C.house(q, { w: 7, d: 4, h: 2.5, bays: ['shoji', 'open', 'mado', 'koshi'], goods: 'jar', wall: SK.ochre, frame: SK.soot, roof: { skin: SK.thatch, rise: 3, over: 0.8, side: 0.6 } }); q.at(-3.4, 0, 3, Math.PI / 2, r => C.house(r, { w: 3.6, d: 3, h: 2.3, bays: ['none'], wall: SK.ochre, frame: SK.soot, roof: { skin: SK.thatch, rise: 2.3, over: 0.7, side: 0.5 } })); q.lamp(0.6, 1.2, 2.4, '#ff9f4a', 1.6, 5); }); y.live.push({ kind: 'steam', p: [D(0) + 1, 6.4, -5.4], s: 1 });
         // 河童淵と水車小屋
-        y.at(pool + 3.6, 0, -2.8, 0, q => C.house(q, { w: 3.2, d: 2.8, h: 2.2, bays: ['mado', 'door'], wall: SK.ochre, frame: SK.soot, side: null, roof: { skin: SK.thatch, rise: 2, over: 0.6 } })); y.mover(pool + 1.4, 1.05, -1.3, q => { for (const z of [0.35, -0.35]) q.tube(SK.dark, ring(1.35, 0, 0, z), 0.06, 0.06, 6, false); for (let i = 0; i < 12; i++) { const a = i * 0.5236, c = Math.cos(a), s = Math.sin(a); if (i < 6) for (const z of [0.35, -0.35]) q.beam(SK.wood, [c * 1.32, s * 1.32, z], [-c * 1.32, -s * 1.32, z], 0.04, 5); q.at(c * 1.34, s * 1.34, 0, 0, r => r.box(SK.wood, 0, -0.16, 0, 0.05, 0.32, 0.72, { rz: a })); } }, (o, t) => { o.rotation.z = -t * 0.45; }); y.tube(SK.wood, [[pool + 5, 2.6, -1.6], [pool + 1.2, 2.45, -1.3]], 0.12, 0.12, 8); C.rocks(y, y.F.rock, Array.from({ length: 13 }, (_, i) => { const a = 2.9 + i * 0.36; return [pool + Math.cos(a) * 4.4, 3.4 + Math.sin(a) * 3.8, 0.3 + y.r() * 0.4, i, i]; }), { tint: '#7a8474' }); C.tree(y, 'willow', pool - 3.6, 0.4, 5, { h: 5.4 });
+        y.at(pool + 3.6, 0, -2.8, 0, q => C.house(q, { w: 3.2, d: 2.8, h: 2.2, bays: ['mado', 'door'], wall: SK.ochre, frame: SK.soot, side: null, roof: { skin: SK.thatch, rise: 2, over: 0.6 } })); y.mover(pool + 1.4, 1.05, -1.3, q => { for (const z of [0.35, -0.35]) q.tube(SK.dark, ring(1.35, 0, 0, z), 0.06, 0.06, 6, false); for (let i = 0; i < 12; i++) { const a = i * 0.5236, c = Math.cos(a), s = Math.sin(a); if (i < 6) for (const z of [0.35, -0.35]) q.beam(SK.wood, [c * 1.32, s * 1.32, z], [-c * 1.32, -s * 1.32, z], 0.04, 5); q.at(c * 1.34, s * 1.34, 0, 0, r => r.box(SK.wood, 0, -0.16, 0, 0.05, 0.32, 0.72, { rz: a })); } }, (o, t) => { o.rotation.z = -t * 0.45; }); y.tube(SK.wood, [[pool + 5, 2.6, -1.6], [pool + 1.2, 2.45, -1.3]], 0.12, 0.12, 8); C.rocks(y, y.F.rock, Array.from({ length: 13 }, (_, i) => { const a = 2.9 + i * 0.36; return [pool + Math.cos(a) * 4.4, 3.4 + Math.sin(a) * 3.8, 0.3 + y.r() * 0.4, i, i]; }), { tint: '#7a8474' }); C.tree(y, 'willow', pool - 3.6, -1.6, 5, { h: 5.4 });
         // 桑畑とオシラ堂
         for (let i = 0; i < 10; i++) C.tree(y, 'kuwa', D(2) - 3.4 + (i % 5) * 1.7, -3.2 - Math.floor(i / 5) * 2, 20 + i, { h: 2.6, n: 900, size: 0.24, shape: { levels: 3 } }); y.at(D(2) + 0.2, y.high(D(2), -8), -8, 0, q => { C.platform(q, 2.6, 2.4, 0.4); C.storey(q, 2, 1.8, 0.4, 1.8, { red: SK.dark, wall: SK.wood, bracket: false, n: 2, glow: true }); C.roof(q, 2, 1.8, 2.2, { shape: 'square', over: 0.7, rise: 1.2, skin: SK.thatch }); }); for (const s of [-1, 1]) { const x = D(2) + 2.6 + s * 0.26; y.beam(SK.wood, [x, 0, -1.7], [x, 0.9, -1.7], 0.05); y.ball(SK.pale, x, 1.0, -1.7, 0.12, { n: 9 }); for (let k = 0; k < 4; k++) y.turn(dye(SK.cloth, ['#b3341f', '#e9e1cf', '#3e5a49', '#d98a35'][k]), x, 0.2 + k * 0.05, -1.7, [[0.3 - k * 0.05, 0], [0.09, 0.62 - k * 0.04]], 12, { wob: 0.05 }); }
         // 迷い家: a black gate, red bowls set out, no one there
@@ -70,7 +70,7 @@ export const tono = {
 };
 
 export const sakura_mori = {
-    mood: { haze: 1.35, floor: '#e8b8c4', expose: 1.02 },
+    mood: { haze: 1, floor: '#f0b8c8', expose: 1.08 },
     build(y) {
         const D = i => y.info.at(i), pink = ['blossom', ['#f8e4ea', '#f2ccd8', '#fbeef2', '#eab8c8'], 1.15], young = ['blossom', ['#fbeef2', '#f2d2dc'], 0.7], leafy = ['oak', ['#7f9a4c', '#8fa85c', '#f2ccd8'], 0.9], L = [young, pink, pink, leafy, leafy, ['oak', ['#c8783c', '#b8543a', '#e8b8a8'], 0.9], young, young][y.phase], way = x => 0.4 + 0.9 * Math.sin(x * 0.22);
         C.land(y, (x, z) => soft(x, z, 0.12) + 0.9 * smooth(5, 0, Math.hypot(x - D(1), (z + 5) * 1.2)) * 1.3, (x, z) => { const p = Math.abs(z - way(x)), n = fbm(x * 1.4 + 40, z * 1.4 + 40, 3), g = rgb(GREEN[y.phase]), f = rgb(y.phase < 3 || y.phase > 5 ? '#f0ccd6' : '#d8b8a0'), k = smooth(0.42, 0.6, n) * 0.9; return p < 1.3 ? rgb('#c9b49c').map((v, i) => lerp(v, f[i], k * 0.7)) : g.map((v, i) => lerp(v * 0.8, f[i], k)); });
@@ -127,7 +127,7 @@ export const tsuki_no_miyako = {
 };
 
 export const tenshu = {
-    mood: { haze: 1.25 },
+    mood: { haze: 0.95 },
     build(y) {
         const D = i => y.info.at(i), R = y.r, gold = SK.gold; C.land(y, (x, z) => (z > 3 ? -3 : soft(x, z, 0.05)), (x, z) => (z < -5 ? GREEN[y.phase] : '#c8bfa8'), { paved: (x, z) => (Math.abs(z) < 2.4 ? SK.paving : null) }); y.waters.push({ x: 0, z: 9.6, w: y.W + 40, d: 13, y: -0.62, deep: '#142a40', shallow: '#4f7a90', flow: [0.03, 0.02], chop: 0.45 }); y.sheet(SK.stone, (u, v) => [(u - 0.5) * (y.W + 16), lerp(-2, 0.04, v), 3.9 - 0.9 * v * v], 60, 6); y.box(SK.stone, 0, -0.1, 2.9, y.W + 16, 0.18, 0.5);
         // 富姫の宮: the white keep

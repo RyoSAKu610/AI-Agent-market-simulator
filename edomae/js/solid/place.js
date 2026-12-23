@@ -26,7 +26,7 @@ function lettering(signs, group) {
 }
 /**
  * Raise a place. plan: { build(y, env), mood?, forms?: {name: [kind, options]}, falls? }
- * Returns { group, y, frame(t, dt, env), drop() }.
+ * Returns { group, y, enter(), leave(), frame(t, dt, env), drop() }.
  */
 export async function raise(plan, stage, { W, sekki = 4, lite = false, seed = 1, info = {}, pause = async () => {} }) {
     const M = await openShed(lite), phase = phaseOf(sekki), y = new Yard({ W, fine: lite ? 0.45 : 1, phase, seed }), forms = {}; y.sekki = sekki; y.info = info;
@@ -37,6 +37,10 @@ export async function raise(plan, stage, { W, sekki = 4, lite = false, seed = 1,
         if (o.kind === 'mover') { const g = new T.Group(), inner = new T.Group(); await o.yard.finish(inner, { pause, solidMat: M.solid, leafMat: M.leaf }); for (const f of o.yard.solids) { const m = new T.Mesh(bodyOf(f.g), f.mat || (M.beast ??= matter('folk'))); m.position.set(...f.p); m.scale.setScalar(f.s); m.castShadow = true; inner.add(m); } g.add(inner); g.position.set(...o.p); g.rotation.y = o.ry; g.scale.setScalar(o.s); group.add(g); movers.push({ g: inner, move: o.move }); }
         else { const f = flame(o.s, o.kind, lite); f.position.set(...o.p); group.add(f); }
     }
-    lettering(y.signs, group); farland(y.far, phase, group, M.far); for (const w of y.waters) group.add(stage.water(w)); stage.S.mood = plan.mood || null; stage.S.dirty = true; stage.scene.add(group);
-    return { group, y, tris, movers, plan, frame(t, dt, env) { for (const m of movers) m.move(m.g, t, env, dt); }, drop() { stage.scene.remove(group); stage.clear(); const keep = new Set([M.solid, M.leaf, M.far, M.beast]); group.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m && !keep.has(m)) { m.map?.dispose(); m.dispose(); } }); } };
+    lettering(y.signs, group); farland(y.far, phase, group, M.far); const waters = y.waters.map(w => stage.water(w)); if (waters.length) group.add(...waters);
+    const leave = () => { stage.scene.remove(group); stage.use([]); };
+    return { group, y, tris, movers, plan, phase, sekki, frame(t, dt, env) { for (const m of movers) m.move(m.g, t, env, dt); },
+        /** step into the place: only one is in the scene at a time, the others wait ready */
+        enter() { stage.S.mood = plan.mood || null; stage.use(waters); stage.scene.add(group); }, leave,
+        drop() { if (group.parent) leave(); const keep = new Set([M.solid, M.leaf, M.far, M.beast]); group.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m && !keep.has(m)) { m.map?.dispose(); m.dispose(); } }); } };
 }

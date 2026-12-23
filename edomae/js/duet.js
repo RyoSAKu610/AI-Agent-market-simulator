@@ -38,7 +38,9 @@ const MARKS = {
 // seconds each way of crossing takes, and the lag between one and the next of the same kind
 const FLIGHT = { arc: [0.95, 0.2], dart: [0.6, 0.13], glide: [1.5, 0], float: [1.7, 0.26], flutter: [1.5, 0.12], bounce: [1.25, 0], ripple: [1.5, 0.3], roll: [1.3, 0] };
 
-export function createDuets({ layer, layout, residents, town, W, onChange = () => {}, onTap = () => {} }) {
+// `frame`, when given, says where a point of a figure falls on the page instead of the turning globe:
+// frame.at(person, fx, fy, mid) → [x, y] in the scene's own units, which the caller keeps in place (see js/solid/app.js).
+export function createDuets({ layer, layout, residents, town, W, onChange = () => {}, onTap = () => {}, frame = null }) {
     const R = layout.R, L = layout.total;
     const rel = relationsOf(W.agents), seen = new Map(), heard = new Set(), wanted = new Map();
     const placeOf = r => (layout.byDistrict.get(r.district) || {}).place;
@@ -61,7 +63,7 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
     })();
 
     // ---------------------------------------------------------------- places on a person, in the scene's own frame
-    const pointOn = (q, fx, fy) => { const k = FS * q.look.scale; return [arcDelta(scene.mid, q.s, L) + q.dir * k * (q.look.build || 1) * (fx - 40), q.off + k * (fy - 120)]; };
+    const pointOn = (q, fx, fy) => { if (frame) return frame.at(q, fx, fy, scene.mid); const k = FS * q.look.scale; return [arcDelta(scene.mid, q.s, L) + q.dir * k * (q.look.build || 1) * (fx - 40), q.off + k * (fy - 120)]; };
     const handOf = q => pointOn(q, ...q.fig.hand);
     const headOf = (q, fx, fy) => pointOn(q, ...q.fig.upToFig(fx, fy));
     const face = (q, other) => { q.dir = arcDelta(q.s, other.s, L) >= 0 ? 1 : -1; };
@@ -133,8 +135,8 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
             else if (spec.path === 'glide') { x = lerp(a[0], b[0], e); y = lerp(a[1], b[1], e) - up * 5; s = 1.05; }
             else if (spec.path === 'float') { x = lerp(a[0], b[0], e) + Math.sin(u * 6.28 + i * 2) * 3; y -= up * (17 + i * 5); s = 0.8 + up * 0.3; }
             else if (spec.path === 'flutter') { x += j * 7 * up; y -= up * (15 + i * 5); r = (u * 260 + i * 80) * way; }
-            else if (spec.path === 'bounce') { const g = to.off - 5, h = u < 0.42 ? u / 0.42 : (u - 0.42) / 0.58; y = u < 0.42 ? lerp(a[1], g, h * h) : lerp(g, b[1], 1 - (1 - h) * (1 - h)); r = u * 420 * way; }
-            else if (spec.path === 'roll') { y = Math.min(a[1] + 30 * u * 3, Math.max(from.off, to.off) - 5); r = (x - a[0]) * 11; s = 1; }
+            else if (spec.path === 'bounce') { const g = pointOn(to, 40, 120)[1] - 5, h = u < 0.42 ? u / 0.42 : (u - 0.42) / 0.58; y = u < 0.42 ? lerp(a[1], g, h * h) : lerp(g, b[1], 1 - (1 - h) * (1 - h)); r = u * 420 * way; }
+            else if (spec.path === 'roll') { y = Math.min(a[1] + 30 * u * 3, Math.max(pointOn(from, 40, 120)[1], pointOn(to, 40, 120)[1]) - 5); r = (x - a[0]) * 11; s = 1; }
             else if (spec.path === 'ripple') { const c = headOf(from, 44, 58); x = lerp(c[0], b[0], e); y = lerp(c[1], b[1], e); s = 0.5 + u * 2.4; o *= 0.9; }
             n.g.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${f(s * sx)} ${f(s)})`);
             n.g.setAttribute('opacity', f(o));
@@ -144,7 +146,7 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
 
     // ---------------------------------------------------------------- the balloon
     function say(q, id, beat, view) {
-        const fs = clamp(14.6 / view.ppu, 6.8, 9.2), pitch = fs * 1.28;
+        const fs = clamp(14.6 / view.ppu, view.small || 6.8, view.big || 9.2), pitch = fs * 1.28;
         bub.lines = columnsOf(beat.text, 9).slice(0, bub.cols.length);
         const n = bub.lines.length, tall = Math.max(...bub.lines.map(c => [...c].length)), w = Math.max(20, n * pitch + 12), h = tall * fs * 1.02 + 14;
         const tip = headOf(q, 47, 12); tip[1] -= 2.5;
@@ -198,7 +200,7 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
         for (const q of [a, b]) { q.scene = scene; q.gest = null; q.act.sig = 0; q.leaving = q.mode === 'walk' && q.purpose === 'toGate'; }
         residents.walkTo(a, mid - side * gap / 2); residents.walkTo(b, mid + side * gap / 2);
         seen.set(key, { t: now, n: was.n + 1 });
-        stage.setAttribute('transform', `rotate(${f((mid / R) * 57.29578)}) translate(0 ${f(-R)})`);
+        if (!frame) stage.setAttribute('transform', `rotate(${f((mid / R) * 57.29578)}) translate(0 ${f(-R)})`);
         stage.style.display = '';
         town.gather(scene.place, mid, gap / 2 + 8 + (a.partner || b.partner ? 25 : 0));
         onChange(scene);
@@ -292,7 +294,7 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
     }
 
     return {
-        update, rel, heard,
+        update, rel, heard, stage,
         get scene() { return scene; },
         /** the economy says these two have just come face to face: they talk first */
         met(m) { wanted.set(pairKey(m.agent, m.other), now + 90); },

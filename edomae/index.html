@@ -6,9 +6,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://esm.sh 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>江戸前 Edomae — 万華京ジパング</title>
-<meta name="description" content="万華京ジパングを横から見た線画の地球。江戸の町並みで住人が商い、考え、時層鳥居をくぐって旅をする。不定時法の万世時計にあわせて昼と夜が移ろう。 / Kaleidoscope Zipangu seen from the side in line art: an Edo street on a turning globe, alive from dawn to night.">
+<meta name="description" content="万華京ジパングの十八の時片を、立体の町並みで歩く。住人は自分で商い、考え、語らい、時層鳥居をくぐって旅をする。不定時法の万世時計と二十四節気で、昼と夜と季節が移ろう。 / Walk the eighteen time-slices of Kaleidoscope Zipangu in 3D: a living street, from dawn to night and through the year.">
 <meta name="theme-color" content="#ebe8e2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fdfcf8'/%3E%3Cpath d='M5 25 Q16 15 27 25' fill='none' stroke='%231c1c1c' stroke-width='1.6'/%3E%3Cpath d='M9 22 L9 12 L23 12 L23 22 M7 12 L25 12 L22 8 L10 8Z' fill='none' stroke='%231c1c1c' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&display=swap">
@@ -18,15 +19,16 @@
 <header class="page-head">
   <a class="back" href="../zipangu/">← 万華京ジパング <span>Kaleidoscope Zipangu</span></a>
   <h1>江戸前 <span>Edomae</span></h1>
-  <p class="lead-short">横から見る万華京ジパング · the world, from the side</p>
-  <p class="lead">万華京ジパングを横から見た、線画の地球。住人は自分で商い、考え、時層鳥居をくぐって旅をします。<span>The same world, seen from the side in ink: residents trade, think and travel through the time-gates on their own.</span></p>
+  <p class="lead-short">万華京ジパングの町を歩く · walk its streets</p>
+  <p class="lead">万華京ジパングの十八の時片を、立体の町並みで。住人は自分で商い、語らい、旅をして、昼と夜と季節が移ろいます。<span>The same world as streets you can walk: residents trade, talk and travel on their own, by day and night and through the year.</span></p>
+  <p class="views"><a href="?view=line" data-to="line">線画で見る <span>line art</span></a><a href="./" data-to="solid" hidden>立体で見る <span>in 3D</span></a></p>
 </header>
 
 <main>
-  <div class="card" id="card" tabindex="0" aria-describedby="hint" aria-label="江戸前の地球。左右の矢印キーでも回せます / the Edomae globe; arrow keys turn it too">
+  <div class="card" id="card" tabindex="0" aria-describedby="hint" aria-label="江戸前の町並み。左右の矢印キーで歩き、上下で寄り引きできます / the streets of Edomae; arrow keys walk and zoom">
     <div id="stage"></div>
     <div class="hud hud-clock" aria-live="polite"><p><b id="koku"></b><span id="sekki"></span></p><p class="hud-place" id="place-name"></p><p class="hud-sub" id="place-sub"></p></div>
-    <p class="hud" id="hint">ドラッグで回す · drag to turn</p>
+    <p class="hud" id="hint">ドラッグで歩く · タップで話しかける</p>
     <div class="caption" id="caption" hidden>
       <button type="button" aria-label="閉じる / close">×</button>
       <span class="cap-trait"></span>
@@ -36,8 +38,9 @@
       <a href="../zipangu/"></a>
     </div>
   </div>
+  <nav class="places" id="places" aria-label="時片をえらぶ / choose a time-slice" hidden></nav>
 </main>
 <noscript><p>江戸前は JavaScript で動きます。 / Edomae needs JavaScript.</p></noscript>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/start.js"></script>
 </body>
 </html>

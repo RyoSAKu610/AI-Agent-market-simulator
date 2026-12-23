@@ -20,7 +20,7 @@ const GLSL_TABLE = `const vec4 GA[${LAYERS.length}] = vec4[](${LAYERS.map(n => `
 const LAMPS = `reflectedLight.indirectDiffuse += diffuseColor.rgb * vLamp * vLamp * uNight * 2.2;`;
 /** The one material of everything that stands. mode 'solid' reads the baked attributes; 'leaf' is for cut-out cards. */
 export function matter(mode = 'solid', map = null) {
-    const leaf = mode === 'leaf', folk = mode === 'folk', own = folk ? { uLampC: { value: new T.Vector3() }, uLampD: { value: new T.Vector3(0, 1, 0) }, uFade: { value: 1 } } : {}, m = new T.MeshStandardMaterial(leaf ? { map, alphaTest: 0.45, side: T.DoubleSide, roughness: 0.72 } : { roughness: 1, metalness: 1 });
+    const leaf = mode === 'leaf', folk = mode === 'folk', own = folk ? { uLampC: { value: new T.Vector3() }, uLampD: { value: new T.Vector3(0, 1, 0) }, uFade: { value: 1 } } : {}, m = new T.MeshStandardMaterial(leaf ? { map, alphaTest: 0.4, alphaToCoverage: true, side: T.DoubleSide, roughness: 0.72 } : { roughness: 1, metalness: 1 });
     m.onBeforeCompile = s => {
         Object.assign(s.uniforms, own, { uGrain: GRAIN.tex, uSnow: AIR.snow, uWet: AIR.wet, uNight: AIR.night, uTime: AIR.time, uWind: AIR.wind });
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC, aS, aL; attribute vec2 aU; varying vec3 dP, dN, vLamp; varying vec4 vTint, vSurf; varying vec2 vU; flat varying int vK; uniform float uTime, uWind;')
@@ -31,7 +31,7 @@ export function matter(mode = 'solid', map = null) {
             precision highp sampler2DArray; varying vec3 dP, dN, vLamp; varying vec4 vTint, vSurf; varying vec2 vU; flat varying int vK; ${folk ? 'uniform vec3 uLampC, uLampD; uniform float uFade;' : ''} uniform sampler2DArray uGrain; uniform float uSnow, uWet, uNight, uTime; ${GLSL_TABLE}
             vec3 gBump(vec3 sp, vec3 N, float h, float fd) { vec2 dH = vec2(dFdx(h), dFdy(h)); vec3 sx = dFdx(sp), sy = dFdy(sp), a = cross(sy, N), b = cross(N, sx); float det = dot(sx, a) * fd; vec3 g = sign(det) * (dH.x * a + dH.y * b); vec3 r = abs(det) * N - g; float l = dot(r, r); return l > 1e-20 ? r * inversesqrt(l) : N; }
             float gH = 0., gUp = 0., gWet = 0.;`)
-            .replace('#include <color_fragment>', leaf ? `diffuseColor.rgb *= vTint.rgb; diffuseColor.rgb *= .9 + .25 * sin(dP.x * 3.1 + dP.y * 2.3) * sin(dP.z * 2.7 + dP.y);
+            .replace('#include <color_fragment>', leaf ? `diffuseColor.rgb /= max(diffuseColor.a, .04); { vec2 q = vMapUv * 1024., a = dFdx(q), b = dFdy(q); diffuseColor.a *= 1. + .32 * max(0., .5 * log2(max(dot(a, a), dot(b, b)))); } /* far leaves stay whole */ diffuseColor.rgb *= vTint.rgb; diffuseColor.rgb *= .9 + .25 * sin(dP.x * 3.1 + dP.y * 2.3) * sin(dP.z * 2.7 + dP.y);
                 gUp = uSnow * vSurf.z * smoothstep(.05, .55, normalize(dN).y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), gUp);` : `
                 ${folk ? 'if (uFade < 1. && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > uFade) discard;' : ''}
                 vec3 gn = dN / max(length(dN), 1e-4); vec4 ga = GA[vK]; float gl = float(vK); vec4 gt;
@@ -50,7 +50,8 @@ export function matter(mode = 'solid', map = null) {
                 #if NUM_DIR_LIGHTS > 0
                 reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * max(0., dot(-normal, directionalLights[0].direction)) * vSurf.y * .5 * (1. - gUp);
                 #endif
-` : ''} ${folk ? 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uLampC * uNight * 2.2 * (.25 + .75 * max(0., dot(normal, normalize((viewMatrix * vec4(uLampD, 0.)).xyz))));' : LAMPS} }`);
+                reflectedLight.indirectDiffuse += diffuseColor.rgb * uNight * vec3(.10, .13, .19) * (.55 + .45 * normal.y);
+` : ''} ${folk ? 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uNight * vec3(.13, .155, .21) * (.6 + .4 * normal.y); reflectedLight.indirectDiffuse += diffuseColor.rgb * uLampC * uNight * 2.2 * (.42 + .58 * max(0., dot(normal, normalize((viewMatrix * vec4(uLampD + vec3(0., .001, 0.), 0.)).xyz))));' : LAMPS} }`);
     };
     m.customProgramCacheKey = () => 'edo-' + mode; m.userData.own = own; return m;
 }
@@ -89,7 +90,7 @@ export function leafSheet() {
     cell(13, () => { x.strokeStyle = 'rgb(110,95,85)'; x.lineWidth = 5; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(S * 0.5, S * 0.96); x.quadraticCurveTo(S * (0.2 + i * 0.2), S * 0.6, S * (0.08 + i * 0.28), S * 0.06); x.stroke(); } many(16, 25, l => { petals(5, l, 0.36, 0.36); x.fillStyle = 'rgb(190,150,90)'; x.beginPath(); x.arc(0, 0, l * 0.18, 0, 7); x.fill(); }); });
     cell(14, () => { for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; x.save(); x.translate(S / 2, S * 0.96); x.rotate(a); for (let k = 0; k < 15; k++) { const t = k / 15, w = 34 * Math.sin((1 - t) * 2.6 + 0.3); x.fillStyle = g(R()); for (const s of [-1, 1]) { x.save(); x.translate(0, -t * S * 0.86); x.rotate(s * 1.15); oval(w, 0.22); x.restore(); } } x.restore(); } });
     cell(15, () => { blades(13, S * 0.9, 6, 60); for (let i = 0; i < 4; i++) { x.save(); x.translate(S * (0.22 + 0.19 * i), S * (0.14 + 0.22 * R())); x.fillStyle = '#fff'; for (const a of [-2.3, 2.3, 3.14, 0, -0.5, 0.5]) { x.save(); x.rotate(a); oval(34, 0.36); x.restore(); } x.restore(); } });
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = true; return t; // premultiplied, so that small mips do not darken towards the empty parts
 }
 
 // ------------------------------------------------------------------ the yard
@@ -99,7 +100,7 @@ export { V };
 
 export class Yard {
     /** o: { W: width in metres, fine: 1 (PC) … 0.45 (phone), phase: 0–7 through the year, seed } */
-    constructor(o) { Object.assign(this, { W: 36, fine: 1, phase: 1, seed: 1 }, o); this.r = rng(this.seed * 97 + 5); this.chunks = new Map(); this.leaves = new Map(); this.lamps = []; this.signs = []; this.waters = []; this.live = []; this.solids = []; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.O = [0, 0, 0]; this.k = 1; this.ground = null; this.fly = []; this.benches = []; this.far = []; }
+    constructor(o) { Object.assign(this, { W: 36, fine: 1, phase: 1, seed: 1 }, o); this.r = rng(this.seed * 97 + 5); this.chunks = new Map(); this.leaves = new Map(); this.lamps = []; this.signs = []; this.waters = []; this.live = []; this.solids = []; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.O = [0, 0, 0]; this.k = 1; this.ground = null; this.fly = []; this.trees = []; this.benches = []; this.far = []; }
     /** A piece of the place with its own origin and turn. */
     at(x, y, z, ry, fn, s = 1) {
         const { M, O, k } = this, o = this.pt([x, y, z]), c = Math.cos(ry), q = Math.sin(ry);
@@ -171,12 +172,12 @@ export class Yard {
     }
     /** cards round the tips of a tree, lit as one soft crown. colours: list of hex */
     crown(kind, tips, n, size, cols, { jitter = 0.4, droop = 0, flat = 0, snow = 0.6, thin = 0.7, hang = false, sway = 0.25 } = {}) {
-        if (!tips.length) return this; const R = this.r, c = [0, 0, 0]; let top = -1e9, low = 1e9; for (const t of tips) { for (let k = 0; k < 3; k++) c[k] += t[k] / tips.length; top = Math.max(top, t[1]); low = Math.min(low, t[1]); } const C = cols.map(rgb), rad = (top - low) * 0.62 + 0.3; n = Math.round(n * this.fine); size *= 1 / Math.sqrt(Math.max(0.3, this.fine));
+        if (!tips.length) return this; const R = this.r, c = [0, 0, 0]; let top = -1e9, low = 1e9; for (const t of tips) { for (let k = 0; k < 3; k++) c[k] += t[k] / tips.length; top = Math.max(top, t[1]); low = Math.min(low, t[1]); } const petal = kind === 'blossom' || kind === 'plum', C = cols.map(rgb), rad = (top - low) * 0.62 + 0.3; n = Math.round(n * this.fine); size *= 1 / Math.sqrt(Math.max(0.3, this.fine));
         for (let i = 0; i < n; i++) {
             const t = tips[Math.floor(R() * tips.length)], v = [t[0] + (R() - 0.5) * jitter * 2, t[1] + ((R() - 0.5) * 0.7 - droop * R()) * jitter * 2, t[2] + (R() - 0.5) * jitter * 2], s = size * (0.65 + R() * 0.7); let a, b;
             if (hang) { const q = R() * 6.28; a = [Math.cos(q) * s, 0, Math.sin(q) * s]; b = [0, s, 0]; } else { a = V.unit([R() - 0.5, (R() - 0.5) * (1 - flat), R() - 0.5]); b = V.unit(V.cross([R() - 0.5, (R() - 0.5) * (1 - flat), R() - 0.5], a)); a = a.map(q => q * s); b = b.map(q => q * s); }
-            const d = V.sub(v, c), nn = V.unit([d[0] + (R() - 0.5) * 0.9 * rad, d[1] * 1.1 + 0.4 * rad + (R() - 0.5) * 0.9 * rad, d[2] + (R() - 0.5) * 0.9 * rad]), dep = clamp((v[1] - low) / (top - low + 0.01)), sh = (0.42 + 0.58 * clamp(V.len(d) / rad)) * (0.68 + 0.38 * dep) * (0.84 + R() * 0.32), k = C[Math.floor(R() * C.length)], hue = R();
-            this.card(kind, v, a, b, nn, [k[0] * sh * (0.94 + hue * 0.12), k[1] * sh, k[2] * sh * (1.06 - hue * 0.12)], snow, thin, sway);
+            const d = V.sub(v, c), nn = V.unit([d[0] + (R() - 0.5) * 0.9 * rad, d[1] * 1.1 + 0.4 * rad + (R() - 0.5) * 0.9 * rad, d[2] + (R() - 0.5) * 0.9 * rad]), dep = clamp((v[1] - low) / (top - low + 0.01)), sh = petal ? (0.8 + 0.2 * clamp(V.len(d) / rad)) * (0.9 + 0.12 * dep) * (0.94 + R() * 0.12) : (0.42 + 0.58 * clamp(V.len(d) / rad)) * (0.68 + 0.38 * dep) * (0.84 + R() * 0.32) /* petals pass their light on: hardly any shade among them */, k = C[Math.floor(R() * C.length)], hue = R();
+            this.card(kind, v, a, b, nn, [k[0] * sh * (0.94 + hue * 0.12), k[1] * sh, k[2] * sh * (1.06 - hue * 0.12)], snow, petal ? 1 : thin, sway);
         }
         return this;
     }

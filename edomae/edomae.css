@@ -138,3 +138,37 @@ main { width: min(1180px, 100%); display: flex; flex-direction: column; align-it
 .m-neonG { fill: var(--m-neonG); }
 .shade { fill: #2a1f4a; stroke: none; opacity: calc(.10 + .16 * var(--sun, 0)); }
 .washed-in .wash { display: none; }
+
+/* the view in the round (js/solid/): a canvas, the words over it, the gold clouds between places */
+.card.solid { --paper: #fbf5e6; --ink: #1d1610; background: #d3a340; }
+.card.solid #stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.card.solid #stage { position: absolute; inset: 0; touch-action: none; }
+.card.solid #stage svg.words { pointer-events: none; overflow: hidden; color: #1d1610; }
+.card.solid #stage svg.words .toy { pointer-events: auto; }
+.words .amount { font: 700 15px var(--mincho); fill: #fff3cf; stroke: #3a2410; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; letter-spacing: .06em; }
+.card.solid .hud { z-index: 3; } .card.solid .hud-clock { background: rgba(251, 245, 230, .82); text-shadow: none; }
+.card.solid #hint { opacity: .95; background: rgba(251, 245, 230, .82); text-shadow: none; padding: 3px 10px; border-radius: 9px; } .card.solid #hint.gone { opacity: 0; }
+.card.solid .caption { z-index: 4; background: rgba(251, 245, 230, .94); max-height: 58%; overflow: auto; }
+.veil { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.veil.shut { pointer-events: auto; }
+.veil .bank { position: absolute; top: -2%; height: 104%; width: 74%; transition: transform .72s cubic-bezier(.45, .05, .25, 1); filter: drop-shadow(0 4px 14px rgba(70, 40, 5, .45)); }
+.veil .left { left: 0; transform: translateX(-108%); } .veil .right { right: 0; transform: translateX(108%) scaleX(-1); }
+.veil.shut .left { transform: none; } .veil.shut .right { transform: scaleX(-1); }
+.veil-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; padding: 18px 30px; min-width: 200px; max-width: 86%; text-align: center; background: #fbf5e6; color: #2a1a0c; border: 1px solid #8a6420; border-radius: 4px; box-shadow: 0 0 0 4px #fbf5e6, 0 0 0 5px #8a6420, 0 10px 30px rgba(60, 34, 4, .35); opacity: 0; transition: opacity .3s; }
+.veil.shut .veil-note { opacity: 1; transition-delay: .25s; }
+.veil-note b { font-size: clamp(20px, 3vw, 30px); letter-spacing: .22em; margin-right: -.22em; } .veil-note span { font-size: 13px; opacity: .8; }
+.veil-note i { display: block; width: 150px; height: 2px; background: #a8322c; transform-origin: left; transform: scaleX(0); transition: transform .2s; }
+.sorry { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: #fbf5e6; color: #2a1a0c; }
+.sorry b { font-size: 20px; } .sorry p { margin: 0; max-width: 34em; font-size: 14px; } .sorry a { color: #8a2a1c; font-weight: 700; }
+.views { margin: 0; font-size: 12px; } .views a { color: var(--page-ink); opacity: .75; } .views a[hidden] { display: none; } .views span { opacity: .7; }
+.places { width: 100%; display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: thin; position: relative; flex: none; }
+.places[hidden] { display: none; }
+.places a { flex: none; padding: 7px 12px; min-height: 34px; border-radius: 17px; border: 1px solid rgba(42, 38, 34, .28); color: var(--page-ink); text-decoration: none; font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.places small { margin-left: 5px; font-size: 11px; color: #9a3324; } .places a[aria-current] small { color: #ffe2c4; } .places small:empty { display: none; }
+.places a:hover { background: rgba(42, 38, 34, .07); } .places a[aria-current] { background: #8a2a1c; border-color: #8a2a1c; color: #fff8ea; font-weight: 600; }
+.places a:focus-visible { outline: 2px solid #2a2622; outline-offset: 2px; }
+html[data-view="solid"] .card { max-height: calc(100dvh - 205px); }
+@media (max-aspect-ratio: 1/1) { html[data-view="solid"] .card { max-height: none; } }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) { .places, .views { display: none; } html[data-view="solid"] .card { max-height: none; } }
+@media (max-width: 600px) { .page-head { position: relative; } .views { position: absolute; right: 0; top: 0; } }
+@media (prefers-reduced-motion: reduce) { .veil .bank { transition: none; } }

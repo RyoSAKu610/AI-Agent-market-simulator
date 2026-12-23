@@ -20,7 +20,8 @@ const LANES = [5, 10, 15];                 // feet this far below the building l
 const SIGN = 3.4;                          // seconds a signature gesture lasts
 const FADE = 0.9;                          // seconds to step through a torii
 
-export function createResidents({ layer, glowLayer, layout, W, eco, onTap, toriiOf, passerPlaces = [], onTrade = null, onStep = null, weather = null }) {
+// `figure` makes the body a resident is drawn with; the 3D view (js/solid/) passes one that only keeps the pose.
+export function createResidents({ layer, glowLayer, layout, W, eco, onTap, toriiOf, passerPlaces = [], onTrade = null, onStep = null, weather = null, figure = createFigure }) {
     const R = layout.R, L = layout.total;
     const list = [];
     const byId = new Map();
@@ -32,7 +33,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         const home = W.byId.district.get(def.home);
         const pl = home ? W.byId.place.get(home.home) : null;
         const cast = CAST[def.id], base = lookOf(def, pl, familyOf(pl)), look = castLook(base, cast);
-        const fig = createFigure(layer, glowLayer, look, { regalia: REGALIA[def.id] });
+        const fig = figure(layer, glowLayer, look, { regalia: REGALIA[def.id] });
         const lane = look.lane;
         const r = {
             id: def.id, def, a, look, fig, lane, cast, habit: (cast ? cast.habit : 12) * (0.4 + hash01(def.id, 'habit')), partner: null, off: LANES[lane],
@@ -46,7 +47,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         if (cast && cast.partner) {
             // two people under one name: the second keeps a pace behind on their own legs
             const q = cast.partner, l2 = castLook({ ...base, id: q.id, stoop: 0, breath: base.breath + 0.7 }, q);
-            r.partner = { look: l2, fig: createFigure(layer, glowLayer, l2, { regalia: REGALIA[q.id] }), s: r.s, dir: r.dir, off: r.off - 2, go: 0, phase: 0.4, em: acting(), act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 } };
+            r.partner = { look: l2, fig: figure(layer, glowLayer, l2, { regalia: REGALIA[q.id] }), s: r.s, dir: r.dir, off: r.off - 2, go: 0, phase: 0.4, em: acting(), act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 } };
         }
         for (const q of r.partner ? [fig, r.partner.fig] : [fig]) { q.g.addEventListener('pointerup', e => { if (!e.__dragged) onTap && onTap(r); }); q.g.style.cursor = 'pointer'; }
         list.push(r); byId.set(r.id, r);
@@ -147,7 +148,8 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         return true;
     }
 
-    const visibleAt = (s, view) => Math.abs(arcDelta(view.s, s, L)) < view.half + 40;
+    // view.place, when given, is the only place being shown (the 3D view stands in one at a time)
+    const visibleAt = (s, view, r) => (!view.place || placeOfDistrict(r.district) === view.place) && Math.abs(arcDelta(view.s, s, L)) < view.half + 40;
 
     // finish whatever this resident is doing, instantly (only ever while off screen)
     function snapStep(r) {
@@ -168,12 +170,12 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             for (let k = 0; k < 6; k++) {
                 if (processQueue(r)) continue;
                 const behind = r.queue.length >= 1;
-                const offNow = !visibleAt(r.s, view);
-                const offEnd = r.mode !== 'walk' || !visibleAt(r.target, view);
+                const offNow = !visibleAt(r.s, view, r);
+                const offEnd = r.mode !== 'walk' || !visibleAt(r.target, view, r);
                 if ((behind || r.mode === 'walk') && offNow && offEnd && snapStep(r)) continue;
                 break;
             }
-            const vis = r.mode !== 'gone' && visibleAt(r.s, view);
+            const vis = r.mode !== 'gone' && visibleAt(r.s, view, r);
             r.visible = vis;
             if (r.shown !== vis) { for (const q of r.partner ? [r.fig, r.partner.fig] : [r.fig]) { q.g.style.display = vis ? '' : 'none'; q.glowRoot.style.display = vis ? '' : 'none'; } r.shown = vis; }
             if (!vis) { if (r.mode === 'out' || r.mode === 'in') snapStep(r); continue; }

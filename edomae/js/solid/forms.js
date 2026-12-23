@@ -92,7 +92,7 @@ const only = b => () => [[b, 1]];
 const SKIN = '#c98f6b';
 /** o: { skin, hair, style, beard, age, kind, hat, hatCol, size, q, seed } → parts round the head's joint */
 function headParts(o, J, q) {
-    const S = rgb(o.skin || SKIN), Hc = rgb(o.hair || '#17120f'), L = mix(S, rgb('#8e2f2a'), 0.5), Bl = mix(S, rgb('#b5432f'), 0.35), k = (o.size || 1) * 1.04, cy = J[2][1] + 0.128 * k, cz = 0.012, out = [], W = only(BONE.head), style = o.style || 'bun', kind = o.kind || 'human', acc = rgb(o.accent || '#c8403a');
+    const S = rgb(o.skin || SKIN), Hc = rgb(o.hair || '#17120f'), L = mix(S, rgb('#8e2f2a'), 0.5), Bl = mix(S, rgb('#b5432f'), 0.35), k = (o.size || 1) * 1.13, cy = J[2][1] + 0.128 * k, cz = 0.012, out = [], W = only(BONE.head), style = o.style || 'bun', kind = o.kind || 'human', acc = rgb(o.accent || '#c8403a');
     const put = (f, lo, hi, st, paint, reach) => { const g = (x, y, z) => f(x / k, (y - cy) / k, (z - cz) / k) * k; const p = sculpt(g, lo.map((v, i) => v * k + (i === 1 ? cy : i === 2 ? cz : 0)), hi.map((v, i) => v * k + (i === 1 ? cy : i === 2 ? cz : 0)), st * q * k, (x, y, z, a, b, c) => paint(x / k, (y - cy) / k, (z - cz) / k, a, b, c), reach); p.skin = W; out.push(p); };
     if (kind === 'human') {
         const eyes = o.closed ? 0.0125 : 0;
@@ -124,12 +124,12 @@ function headParts(o, J, q) {
         if (style !== 'none') {
             const strand = (x, y, z) => { const a = Math.atan2(x, -z); return 0.0035 * ridged(a * 9 + 30, y * 14 + 7) + 0.002 * noise(a * 46 + 190, y * 20 + 40); };
             put((x, y, z) => {
-                const ax = Math.abs(x); let d = ell(x, y - 0.03, z + 0.016, 0.083, 0.1, 0.1); const line = z - 0.052 + (y - 0.074) * -1.7 + ax * 0.35 + 0.006 * noise(x * 90 + 20, 4); d = cut(d, -(-line * 0.55), 0.006);
+                const ax = Math.abs(x); let d = ell(x, y - 0.03, z + 0.016, 0.083, 0.1, 0.1); const line = z - 0.056 + (y - 0.076) * -1.15 + ax * 0.35 + 0.006 * noise(x * 90 + 20, 4); d = cut(d, -line * 0.65, 0.006);
                 if (style === 'bun') { d = sun(d, ell(x, y - 0.142, z + 0.03, 0.038, 0.032, 0.038), 0.012); d = sun(d, ell(ax - 0.074, y - 0.01, z + 0.02, 0.018, 0.05, 0.04), 0.02); }
                 if (style === 'topknot') { d = cut(d, ell(x, y - 0.13, z - 0.045, 0.05, 0.05, 0.075), 0.01); d = sun(d, cone(x, y, z, 0, 0.13, -0.075, 0, 0.142, 0.03, 0.013, 0.011), 0.01); }
                 if (style === 'long') { d = sun(d, ell(x, y + 0.13, z + 0.062, 0.076, 0.24, 0.032), 0.03); d = sun(d, cone(ax, y, z, 0.076, 0.03, 0.016, 0.082, -0.15, 0.012, 0.014, 0.008), 0.014); }
                 if (style === 'tied') { d = sun(d, cone(x, y, z, 0, 0.03, -0.1, 0, -0.2, -0.13, 0.028, 0.012), 0.02); }
-                if (style === 'bob') { d = sun(d, ell(ax - 0.062, y + 0.03, z + 0.024, 0.032, 0.062, 0.066), 0.03); d = sun(d, ell(x, y - 0.052, z - 0.062, 0.062, 0.024, 0.02), 0.012); }
+                if (style === 'bob') { d = sun(d, ell(ax - 0.062, y + 0.03, z + 0.024, 0.032, 0.062, 0.066), 0.03); d = sun(d, ell(x, y - 0.062, z - 0.05, 0.07, 0.036, 0.034), 0.03); }
                 if (style === 'wild') d -= 0.03 * Math.pow(ridged(x * 26 + 40, y * 26 + z * 20 + 40, 2), 3) * smooth(0, 0.08, y);
                 if (style === 'mizura') d = sun(d, ell(ax - 0.092, y + 0.03, z, 0.016, 0.042, 0.02), 0.01);
                 return d - strand(x, y, z) + 0.003;
@@ -185,14 +185,14 @@ const CUT = {
  *      apron, barefoot, back, scarf, prop, wheels, seed, q }
  */
 export function person(o) {
-    const g = CUT[o.garment] || CUT.kimono, b = o.build || 1, q = o.q || 1, seed = o.seed || 1, J = skeleton(b), parts = headParts(o, J, q), M = rgb(o.main || '#4e6a8a'), S = rgb(o.sub || '#2c2a2a'), T = rgb(o.trim || o.sub || '#2c2a2a'), A = rgb(o.accent || '#c8403a'), Lg = rgb(o.legs || o.sub || '#2b3a5e'), Sk = rgb(o.skin || SKIN), pat = PATTERN[o.pattern] || PATTERN.none, metal = o.kind === 'gear' || o.kind === 'crab';
+    const g = CUT[o.garment] || CUT.kimono, b = o.build || 1, q = o.q || 1, seed = o.seed || 1, J = skeleton(b), parts = headParts(o, J, Math.min(q, 1.45)), M = rgb(o.main || '#4e6a8a'), S = rgb(o.sub || '#2c2a2a'), T = rgb(o.trim || o.sub || '#2c2a2a'), A = rgb(o.accent || '#c8403a'), Lg = rgb(o.legs || o.sub || '#2b3a5e'), Sk = rgb(o.skin || SKIN), pat = PATTERN[o.pattern] || PATTERN.none, metal = o.kind === 'gear' || o.kind === 'crab';
     const seg = { 0: [[0, 0.86, 0], [0, 1.0, 0]], 1: [[0, 1.12, 0], [0, 1.36, 0]] }; for (const i of [3, 6]) { seg[i] = [J[i], J[i + 1]]; seg[i + 1] = [J[i + 1], J[i + 2]]; } for (const i of [9, 12]) { seg[i] = [[J[i][0], 0.84, 0], J[i + 1]]; seg[i + 1] = [J[i + 1], J[i + 2]]; }
     const by = (...bones) => (x, y, z) => bones.map(k => { const d = segD(x, y, z, ...seg[k]) + 0.02; return [k, 1 / (d * d * d * d)]; });
     const bx = 0.62 + 0.38 * b, bz = 0.55 + 0.45 * b, sh = J[6][0];
     // ---- the garment's body
     const rx = t => lerp(0.152 * bx, g.x * bx * g.taper, smooth(0, 1, t)), rz = t => lerp(0.112 * bz, g.z * bz * g.taper, smooth(0, 1, t));
     const body = (x, y, z) => {
-        const a = Math.atan2(z, x); let d = sun(ell(x, y - 1.2, z + 0.004, 0.158 * bx, 0.2, 0.104 * bz), cone(x, y, z, -sh * 0.82, 1.35, -0.01, sh * 0.82, 1.35, -0.01, 0.054, 0.054), 0.055);
+        const a = Math.atan2(z, x); let d = sun(ell(x, y - 1.18, z + 0.004, 0.146 * bx, 0.21, 0.1 * bz), cone(Math.abs(x), y, z, 0.02, 1.368, -0.016, sh * 0.84, 1.322, -0.008, 0.052, 0.05), 0.06);
         if (b > 1.1) d = sun(d, ell(x, y - 1.06, z - 0.02, 0.17 * bx, 0.13, 0.135 * bz), 0.06);
         const t = clamp((1.0 - y) / (1.0 - g.hem)), X = rx(t), Z = rz(t), f = g.fold * t * (0.012 * Math.sin(a * (g.skirt ? 14 : 8) + 5 * noise(a * 1.5 + 20 + seed, y * 2 + 3) + seed) + 0.006 * Math.sin(a * 19 + seed * 3 + y * 5));
         let s = (Math.hypot(x / X, z / Z) - 1) * Math.min(X, Z) * 0.92 - f; s = Math.max(s, y - 1.02, g.hem - y); if (g.skirt) s = cut(s, ell(x, y - g.hem, z - 0.1, 0.02, 0.32, 0.3), 0.02); d = sun(d, s, 0.05);
@@ -207,7 +207,7 @@ export function person(o) {
     const P1 = sculpt(body, [-0.33 * bx, g.hem - 0.02, -0.3 * bz], [0.33 * bx, 1.44, 0.3 * bz], 0.0135 * q, (x, y, z) => {
         const a = Math.atan2(z, x), low = g.skirt && y < 1.0; let c = low ? S : M, ro = metal ? 0.4 : 0.92, me = metal ? 0.5 : 0; const m = pat(a, y, y - g.hem); if (!low && m) c = mix(c, o.garment === 'tunic' ? T : mix(T, A, o.pattern === 'stars' || o.pattern === 'bolts' || o.pattern === 'snow' ? 1 : 0), m);
         if (o.garment === 'tunic') c = mix(c, T, PATTERN.zig(a, y, y - g.hem) * 0.92);
-        const ex = lerp(-0.08, 0.08, clamp((1.42 - y) / 0.4)); if (z > 0 && y > 1.02 && (Math.abs(x - ex) < 0.017 || (Math.abs(x + ex) < 0.017 && x < ex + 0.02))) c = g.west ? mix(M, S, 0.5) : g.skirt || o.garment === 'kimono' ? rgb('#efe8da') : T;
+        const ex = lerp(-0.08, 0.08, clamp((1.42 - y) / 0.4)); if (z > 0 && y > 1.02 && (Math.abs(x - ex) < 0.017 || (Math.abs(x + ex) < 0.017 && x > ex - 0.02))) c = g.west ? mix(M, S, 0.5) : g.skirt || o.garment === 'kimono' ? rgb('#efe8da') : T;
         if (g.obi > 0.05 && Math.abs(y - 1.0) < g.obi + 0.012 && !low) { c = mix(S, A, Math.abs(y - 1.0) < 0.01 ? 0.9 : 0.12 * Math.sin(a * 24)); ro = 0.6; } else if (g.obi && Math.abs(y - 1.01) < 0.022 && !g.west) c = mix(rgb('#cbb894'), S, g.skirt ? 1 : 0.2);
         if (g.west && z > 0 && y > 0.7 && y < 1.3 && Math.hypot(x - 0.02, ((y * 9 + 9) % 1 - 0.5) / 9) < 0.011) { c = rgb('#d9ab3a'); ro = 0.3; me = 0.9; }
         if (o.apron && z > 0 && y < 1.0 && y > 0.45 && Math.abs(x) < 0.126) c = rgb(o.apron);
@@ -215,7 +215,7 @@ export function person(o) {
     }, 0.07); P1.skin = by(0, 1, 9, 12, ...(g.legs ? [] : [10, 13])); parts.push(P1);
     // ---- sleeves and hands
     for (const [k, i] of [[-1, 3], [1, 6]]) {
-        const s = J[i], e = J[i + 1], w = J[i + 2], end = [lerp(e[0], w[0], g.reach), lerp(e[1], w[1], g.reach), lerp(e[2], w[2], g.reach)], wide = g.sleeve;
+        const [s, e, w] = [J[i], J[i + 1], J[i + 2]].map(q => q.slice(0, 3)), end = [lerp(e[0], w[0], g.reach), lerp(e[1], w[1], g.reach), lerp(e[2], w[2], g.reach)], wide = g.sleeve;
         const arm = (x, y, z) => { let d = cone(x, y, z, s[0] * 0.9, s[1] + 0.002, s[2], ...e, 0.062, 0.05); const t = clamp((e[1] - y) / (e[1] - end[1])), z0 = lerp(e[2], end[2], t), x0 = lerp(e[0], end[0], t); if (wide > 0.07) { const Z = lerp(0.055, wide, smooth(-0.3, 0.8, t)), X = 0.05; let f = (Math.hypot((x - x0) / X, (z - z0 + (Z - 0.06) * 0.72) / Z) - 1) * X; f = Math.max(f, end[1] - y, y - 1.2) - 0.004 * Math.sin(y * 40 + z * 26 + seed); d = sun(d, f, 0.03); d = cut(d, ell(x - end[0], y - end[1], z - end[2] + (Z - 0.06) * 0.72, 0.035, 0.05, Z * 0.86), 0.006); } else d = sun(d, cone(x, y, z, ...e, ...end, 0.052, wide * 0.92), 0.03); return d - 0.008 * (ridged((x + y) * 9 + 30 + seed, (y - x) * 6 + z * 6 + 20) - 0.6); };
         const pa = sculpt(arm, [Math.min(s[0], w[0]) - 0.09, w[1] - 0.03, -0.42 * Math.max(1, wide / 0.15)], [Math.max(s[0], w[0]) + 0.09, 1.42, 0.1], 0.0125 * q, (x, y, z) => { const a = Math.atan2(z, x - e[0]) * 0.6; let c = M; const m = pat(a, y, 9); if (m) c = mix(c, mix(T, A, ['stars', 'bolts', 'snow'].includes(o.pattern) ? 1 : 0), m); if (y < end[1] + (g.west ? 0.02 : 0.028)) c = T; return [...dim(c, 0.86 + 0.28 * fbm(x * 11 + 40, y * 11 + z * 6 + 20)), metal ? 0.4 : 0.92, metal ? 0.5 : 0]; }, 0.05); pa.skin = (x, y, z) => { const r = by(i, i + 1)(x, y, z), t = smooth(0.1, 0.0, Math.hypot(x - s[0] * 0.75, y - s[1])); r.push([1, t * 9e4]); return r; }; parts.push(pa);
         const D = [w[0] - e[0], w[1] - e[1], w[2] - e[2]], l = Math.hypot(...D), u = D.map(v => v / l), pt = (a, c, n) => [w[0] + u[0] * a + n * k * -0.98, w[1] + u[1] * a, w[2] + u[2] * a + c], F = [];
@@ -226,9 +226,9 @@ export function person(o) {
     // ---- legs and feet
     if (o.wheels) { const f = (x, y, z) => Math.min(Math.max(Math.abs(Math.hypot(y - 0.09, z) - 0.075) - 0.014, Math.abs(Math.abs(x) - 0.13) - 0.015), Math.max(Math.hypot(y - 0.09, z) - 0.02, Math.abs(x) - 0.15)); const p = sculpt(f, [-0.17, 0, -0.1], [0.17, 0.19, 0.1], 0.009 * q, () => [...rgb('#2a1a12'), 0.4]); p.skin = only(0); parts.push(p); }
     else for (const i of [9, 12]) {
-        const h = J[i], n = J[i + 1], a = J[i + 2], r = g.legs && !g.bare ? (g.west ? 0.078 : 0.062) : 0.056;
+        const [h, n, a] = [J[i], J[i + 1], J[i + 2]].map(q => q.slice(0, 3)), r = g.legs && !g.bare ? (g.west ? 0.078 : 0.062) : 0.056;
         const leg = (x, y, z) => { let d = 9; if (g.legs) { d = cone(x, y, z, h[0], 0.86, 0, ...n, 0.088 * bx, r * 1.05); d = sun(d, cone(x, y, z, ...n, a[0], g.west ? 0.05 : 0.09, a[2], r, g.west ? 0.068 : 0.04), 0.03); if (!g.west) d = sun(d, ell(x - n[0], y - 0.33, z + 0.022, 0.05, 0.12, 0.052), 0.03); d -= g.bare ? 0 : 0.006 * (ridged(x * 12 + 30, y * 14 + z * 8 + 30) - 0.5); } d = sun(d, cone(x, y, z, a[0], 0.15, a[2], a[0], 0.06, a[2] - 0.01, 0.036, 0.04), 0.02); d = sun(d, cone(x, y, z, a[0], 0.058, a[2] - 0.03, a[0] * 1.1, 0.04, a[2] + 0.13, 0.038, 0.03), 0.025); if (!o.barefoot) d = Math.min(d, box(x - a[0] * 1.05, y - 0.012, z - a[2] - 0.05, 0.046, 0.013, 0.125, 0.012)); return Math.max(d, -y); };
-        const st = rgb(g.west ? '#2a211c' : '#f0ebdf'), p = sculpt(leg, [h[0] - 0.13 * bx, -0.004, -0.12], [h[0] + 0.13 * bx, g.legs ? 0.9 : 0.2, 0.19], 0.0112 * q, (x, y, z) => { let c = g.legs && !g.bare ? Lg : Sk, ro = 0.9; if (y < 0.13) c = o.barefoot ? Sk : g.bare ? rgb('#4a3524') : st; if (y < 0.027 && !o.barefoot) c = rgb(g.west ? '#17120f' : '#b89a62'); if (!g.west && !o.barefoot && y > 0.04 && z > a[2] + 0.02 && Math.abs(Math.abs(x - a[0]) - (0.1 - z) * 0.35) < 0.008) c = A; if (g.west && y < 0.13) ro = 0.35; return [...dim(c, 0.9 + 0.2 * noise(x * 40 + 40, y * 40 + 90)), ro]; }, 0.04); p.skin = (x, y, z) => (y < 0.1 ? [[i + 2, 1]] : by(i, i + 1)(x, y, z)); parts.push(p);
+        const st = rgb(g.west ? '#2a211c' : '#f0ebdf'), p = sculpt(leg, [h[0] - 0.13 * bx, -0.004, -0.12], [h[0] + 0.13 * bx, g.legs ? 0.9 : 0.2, 0.19], 0.0112 * q, (x, y, z) => { let c = g.legs && !g.bare ? Lg : Sk, ro = 0.9; if (y < 0.13) c = o.barefoot ? Sk : g.bare ? rgb('#4a3524') : st; if (y < 0.027 && !o.barefoot) c = rgb(g.west ? '#17120f' : '#b89a62'); if (!g.west && !o.barefoot && y > 0.04 && y < 0.11 && z > a[2] + 0.02 && Math.abs(Math.abs(x - a[0]) - (0.1 - z) * 0.35) < 0.008) c = A; if (g.west && y < 0.13) ro = 0.35; return [...dim(c, 0.9 + 0.2 * noise(x * 40 + 40, y * 40 + 90)), ro]; }, 0.04); p.skin = (x, y, z) => (y < 0.1 ? [[i + 2, 1]] : by(i, i + 1)(x, y, z)); parts.push(p);
     }
     // ---- what is worn over it
     const extra = (f, lo, hi, st, paint, bone) => { const p = sculpt(f, lo, hi, st * q, paint); p.skin = only(bone); parts.push(p); };
