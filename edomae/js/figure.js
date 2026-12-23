@@ -11,6 +11,7 @@ import { el, pen, shape, blot, paint, limb, solid, shoe, curve, f, pt, PEN, PAPE
 import { gait } from './lib/gait.js';
 import { spring, pendulum, clamp, lerp, smooth, ease } from './lib/motion.js';
 import { nightTint, toRGB, rgb, mix } from './lib/daynight.js';
+import { slotsFor } from './regalia.js';
 
 const RAD = Math.PI / 180;
 const UP_HIP = 70.8;                       // upper-body shapes are drawn for this hip height
@@ -76,11 +77,16 @@ function hairPath(style) {
 // ------------------------------------------------------------------ the figure
 
 // look: from looks.js. Returns { g, glow, look, gait, update(state), hit }
-export function createFigure(parent, glowParent, look, { stripes } = {}) {
+export function createFigure(parent, glowParent, look, { regalia = null } = {}) {
     const g = el('g', { class: 'resident' }, parent);
-    const body = el('g', {}, g);
+    // build widens or narrows the whole body about its axis; hop and rock move it as one piece
+    const wide = look.build || 1, headK = look.head || 1;
+    const outer = el('g', {}, g), body = el('g', {}, outer);
     const glowRoot = el('g', {}, glowParent);
-    const glowBody = el('g', {}, glowRoot);
+    const glowOuter = el('g', {}, glowRoot), glowBody = el('g', {}, glowOuter);
+    const stance = (hop, rock) => { const tr = `translate(40 ${f(120 - hop)}) rotate(${f(rock)}) scale(${wide} 1) translate(-40 -120)`; body.setAttribute('transform', tr); glowBody.setAttribute('transform', tr); };
+    stance(0, 0);
+    const slotGround = regalia && regalia.dress ? el('g', {}, body) : null, slotBack = slotGround ? el('g', {}, body) : null;
     const G = look.garment;
     const hidden = HIDDEN_LEGS.has(G);
     const walkG = gait({ kind: look.gaitKind });
@@ -149,24 +155,28 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
     if (scarf) scarf.setAttribute('d', 'M36.6 42.6 Q41 46.8 45.4 42.8 L45.6 45.6 Q41 49.6 36.4 45.4Z');
     const neck = limb(up, 3.1);
     neck.draw([[40.7, 44.6], [41, 37.6]], [0.2, 0.2]);
-    const headN = look.hat === 'gearhead' ? paint(up, '#c8a24a', PEN) : look.hat === 'origami' ? shape(up, PEN) : el('ellipse', { cx: HEAD[0], cy: HEAD[1], rx: look.hat === 'goggles' ? 5.6 : 4.1, ry: look.hat === 'goggles' ? 5.4 : 5, fill: PAPER, stroke: 'currentColor', 'stroke-width': PEN }, up);
+    const headG = wide !== 1 || headK !== 1 ? el('g', { transform: `translate(41.2 38.6) scale(${f(headK / wide)} ${headK}) translate(-41.2 -38.6)` }, up) : el('g', {}, up);
+    const headN = look.mask ? null : look.hat === 'gearhead' ? paint(headG, '#c8a24a', PEN) : look.hat === 'origami' ? shape(headG, PEN) : el('ellipse', { cx: HEAD[0], cy: HEAD[1], rx: look.hat === 'goggles' ? 5.6 : 4.1, ry: look.hat === 'goggles' ? 5.4 : 5, fill: PAPER, stroke: 'currentColor', 'stroke-width': PEN }, headG);
     if (look.hat === 'gearhead') {
         const [x, y] = HEAD, pts = [];
         for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 5.6 : 4.6; pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
         headN.setAttribute('d', 'M' + pts.map(pt).join('L') + 'Z');
-        pen(up, PEN * 0.6).setAttribute('d', `${oval(x, y, 2.2, 2.2)} M${x + 0.4} ${y - 3.6} l1 0`);
+        pen(headG, PEN * 0.6).setAttribute('d', `${oval(x, y, 2.2, 2.2)} M${x + 0.4} ${y - 3.6} l1 0`);
     }
     if (look.hat === 'origami') headN.setAttribute('d', `M${HEAD[0] - 4} ${HEAD[1] + 4} L${HEAD[0] - 1.4} ${HEAD[1] - 6} L${HEAD[0] + 7.6} ${HEAD[1] - 1.4} L${HEAD[0] + 3.4} ${HEAD[1] + 4.6}Z`);
-    const hair = look.hair !== 'none' ? el('path', { fill: look.hairColour || 'currentColor' }, up) : null;
+    const hair = look.hair !== 'none' ? el('path', { fill: look.hairColour || 'currentColor' }, headG) : null;
     if (hair) hair.setAttribute('d', hairPath(look.hair));
-    const hat = buildHat(up, look);
+    const hat = buildHat(headG, look);
     const hatLift = hat && hat.lift ? hat.lift : null;
+    const slotHead = slotGround ? el('g', {}, headG) : null, slotFront = slotGround ? el('g', {}, up) : null;
+    if (slotFront) up.insertBefore(slotFront, headG);
     const nearArmG = el('g', {}, up);
     const nearArm = limb(nearArmG, 3.6);
     if (!WIDE_SLEEVE.has(G) && G !== 'paper') solid(nearArm, colour.main);
     const nearSleeve = WIDE_SLEEVE.has(G) ? paint(nearArmG, colour.main) : null;
     const nearHand = el('ellipse', { rx: 1.8, ry: 1.5, fill: PAPER, stroke: 'currentColor', 'stroke-width': PEN * 0.7 }, nearArmG);
     const prop = buildProp(nearArmG, glowBody, look);
+    const slotHand = slotGround ? el('g', {}, nearArmG) : null;
     const sheet = look.sheet ? buildSheet(up, look.sheet) : null;
     // a 番傘 for rain: oiled paper on bamboo ribs, opened over the head when it rains
     const umb = el('g', { style: 'display:none' }, up);
@@ -181,7 +191,8 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
     const bang = pen(marks, PEN * 1.1); bang.setAttribute('d', 'M45.8 12.4 Q46.4 16.6 46 20.6 M46.1 24.2 l0.1 0.2');
     const dots = el('path', { fill: 'currentColor' }, marks);
     dots.setAttribute('d', `${oval(46, 20.4, 0.9, 0.9)} ${oval(49.4, 16.6, 1.15, 1.15)} ${oval(53.4, 12, 1.5, 1.5)}`);
-    const hit = el('rect', { x: 24, y: 14, width: 34, height: 108, fill: 'transparent' }, body);
+    const slotOver = slotGround ? el('g', {}, body) : null;
+    const hit = el('rect', regalia ? { x: 12, y: 6, width: 58, height: 116, fill: 'transparent' } : { x: 24, y: 14, width: 34, height: 108, fill: 'transparent' }, body);
 
     // --- motion state
     const arms = [spring(60, 9), spring(60, 9)];
@@ -190,6 +201,9 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
     const flatFills = [[torso, colour.main], [lower, colour.main], [farSleeve, colour.main], [nearSleeve, colour.main], [obi, colour.sub],
         [pack, look.packColour || colour.sub], [umbTop, umbFill], [apron, look.apron], [scarf, colour.accent], [hakamaPanels && hakamaPanels[0], colour.sub], [hakamaPanels && hakamaPanels[1], colour.sub]]
         .filter(([n, c]) => n && c);
+    const wear = slotGround ? regalia.dress(slotsFor({ ground: slotGround, back: slotBack, front: slotFront, head: slotHead, hand: slotHand, over: slotOver, glow: glowBody, tints: flatFills })) : null;
+    const sign = regalia && regalia.sign, wc = { t: 0, dt: 0, T: 0, sig: 0, nh: null, fh: null, wind: 0, go: 0, phase: 0, hy: 0, lamp: 0, P: null };
+    let ghost = 0, moved = false;
     let lastInk = -1;
 
     // a point in upper-body space → figure space, given the current upper transform
@@ -204,6 +218,7 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
         const { phase, go, t, dt, P, wind } = st;
         const act = st.act || {};
         const bow = ease(act.bow || 0), reach = ease(act.reach || 0), chin = ease(act.chin || 0), start = act.start || 0;
+        const sig = act.sig || 0, pose = sig > 0.001 && sign ? sign(act.sigT || 0, t) : null;
         const read = ease(act.read || 0), show = ease(act.show || 0), call = ease(act.call || 0), talk = act.talk || 0, umbrella = ease(act.umb || 0);
         const p = walkG.pose(phase, go);
         const b = p.bob, hy = p.hip[1];
@@ -251,8 +266,13 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
         // --- upper body rides on the hip; bows from the waist; a start lifts it
         const breathe = breath(t) * (1 - go * 0.7);
         upDY = hy - UP_HIP - breathe * 0.5 - start * 1.4;
-        upRot = bow * 30 + 1.4 * go + look.stoop * 7;
-        up.setAttribute('transform', `translate(0 ${f(upDY)}) rotate(${f(upRot)} ${WAIST[0]} ${WAIST[1]})`);
+        upRot = bow * 30 + 1.4 * go + look.stoop * 7 + (pose && pose.lean ? pose.lean * sig : 0);
+        const upTr = `translate(0 ${f(upDY)}) rotate(${f(upRot)} ${WAIST[0]} ${WAIST[1]})`;
+        up.setAttribute('transform', upTr);
+        if (slotBack) slotBack.setAttribute('transform', upTr);
+        if (pose && (pose.hop || pose.rock)) { stance((pose.hop || 0) * sig, (pose.rock || 0) * sig); moved = true; } else if (moved) { stance(0, 0); moved = false; }
+        const gone = pose && pose.fade ? pose.fade * sig : 0;
+        if (gone > 0 || ghost > 0.004) { ghost += (gone - ghost) * Math.min(1, dt * 9); body.setAttribute('opacity', f(1 - ghost * 0.93)); }
 
         // --- arms: swing opposite the legs through springs; gestures by IK
         const legSwing = clamp((p.feet[0].ankle[0] - 40) / (walkG.stride / 2), -1, 1);
@@ -298,6 +318,11 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
             const [e2, h2] = ik(SH_NEAR, [47.4, 50], ARM[0], ARM[1], [0.4, 1]);
             ne = L2(ne, e2, umbrella); nh = L2(nh, h2, umbrella);
         }
+        if (pose) {
+            // the signature gesture: hands go where it asks, as far as the arms reach
+            if (pose.near) { const [e2, h2] = ik(SH_NEAR, pose.near, ARM[0], ARM[1], pose.nearPref || [0.2, 1]); ne = L2(ne, e2, sig); nh = L2(nh, h2, sig); }
+            if (pose.far) { const [e3, h3] = ik(SH_FAR, pose.far, ARM[0], ARM[1], pose.farPref || [0.2, 1]); fe = L2(fe, e3, sig); fh = L2(fh, h3, sig); }
+        }
         farArm.draw([SH_FAR, fe, fh], [0.2, 0.5]);
         nearArm.draw([SH_NEAR, ne, nh], [0.2, 0.4]);
         farHand.setAttribute('cx', f(fh[0])); farHand.setAttribute('cy', f(fh[1]));
@@ -323,6 +348,11 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
             const s = stole.step(-go * 4 - wind * 3, dt);
             const a = upToFig(36.4, 45), c = upToFig(46, 45.6);
             hireBack.setAttribute('d', `M${pt(a)} Q${f(28 + s)} ${f(hy - 6)} ${f(24 + s * 1.4)} ${f(hy + 18)} L${f(27 + s * 1.2)} ${f(hy + 20)} Q${f(31 + s * 0.6)} ${f(hy - 2)} ${f(c[0] - 4)} ${f(c[1] + 3)}Z`);
+        }
+        if (wear) {
+            slotHand.setAttribute('transform', `translate(${f(nh[0])} ${f(nh[1])})`);
+            wc.t = t; wc.dt = dt; wc.T = act.sigT || 0; wc.sig = sig; wc.nh = nh; wc.fh = fh; wc.wind = wind; wc.go = go; wc.phase = phase; wc.hy = hy; wc.lamp = P.lamp; wc.P = P;
+            wear(wc);
         }
         if (hatLift) hatLift(st.tip || 0, trail);
         if (prop) prop.update(nh, ne, { go, dt, wind, P, phase, t, accel: Math.cos(phase * Math.PI * 4) * 1.4 * go, upToFig, reach, call });
@@ -352,7 +382,7 @@ export function createFigure(parent, glowParent, look, { stripes } = {}) {
         return p;
     }
 
-    const fig = { g, body, glowRoot, glowBody, look, gait: walkG, restHip, update, hit, upToFig: (x, y) => upToFig(x, y), hand: [56, 70], handFar: [50, 70],
+    const fig = { g, body: outer, glowRoot, glowBody: glowOuter, look, gait: walkG, restHip, update, hit, upToFig: (x, y) => upToFig(x, y), hand: [56, 70], handFar: [50, 70],
         setHeadline(text) { if (sheet) sheet.setText(text); } };
     return fig;
 }
@@ -458,6 +488,32 @@ function buildHat(up, look) {
             blot(g).setAttribute('d', `M${x - 3} ${y - 4.6} L${x - 3} ${y - 7.6} L${x - 1.4} ${y - 5.2}Z M${x + 2.2} ${y - 5.2} L${x + 3.6} ${y - 8} L${x + 3.6} ${y - 4.6}Z`);
             break;
         }
+        // the hats of the other time-slices: one or two flat shapes each, read at a glance
+        case 'rabbit': { const a = paint(g, '#fdfbff', PEN * 0.8), b = paint(g, '#fdfbff', PEN * 0.8), pink = el('path', { fill: '#f0b8c8' }, g); a.setAttribute('d', `M${x - 4} ${y - 3} Q${x - 9} ${y - 17} ${x - 4.6} ${y - 21} Q${x - 0.6} ${y - 17} ${x - 0.6} ${y - 4.6}Z`); b.setAttribute('d', `M${x + 0.4} ${y - 4.6} Q${x + 0.6} ${y - 18} ${x + 5} ${y - 21} Q${x + 8.4} ${y - 16} ${x + 4} ${y - 3}Z`); pink.setAttribute('d', `M${x - 3.4} ${y - 6} Q${x - 6} ${y - 14} ${x - 4.4} ${y - 17.6} Q${x - 2} ${y - 13} ${x - 1.8} ${y - 6}Z M${x + 1.8} ${y - 6} Q${x + 2.4} ${y - 14} ${x + 4.8} ${y - 17.6} Q${x + 6} ${y - 13} ${x + 3.2} ${y - 6}Z`); lift = (tip, trail) => { a.setAttribute('transform', `rotate(${f(trail * 3)} ${x - 2} ${y - 4})`); b.setAttribute('transform', `rotate(${f(trail * 2)} ${x + 2} ${y - 4})`); }; break; }
+        case 'cat': case 'fox': { const c = look.hat === 'fox' ? '#d98a44' : look.hairColour || '#3a3640'; paint(g, c, PEN * 0.8).setAttribute('d', `M${x - 5} ${y - 2} L${x - 5.6} ${y - 12} L${x - 0.6} ${y - 6.4} Z M${x + 0.8} ${y - 6.4} L${x + 5.4} ${y - 12} L${x + 5} ${y - 2}Z`); el('path', { fill: '#f4c0c0', d: `M${x - 4.2} ${y - 5} L${x - 4.4} ${y - 9} L${x - 2} ${y - 6.2}Z M${x + 2.2} ${y - 6.2} L${x + 4.4} ${y - 9} L${x + 4.2} ${y - 5}Z` }, g); break; }
+        case 'tophat': paint(g, '#2c2a33', PEN * 0.8).setAttribute('d', `M${x - 8} ${y - 3} L${x + 8} ${y - 3} L${x + 8} ${y - 5} L${x + 5} ${y - 5} L${x + 5.6} ${y - 17} L${x - 5.6} ${y - 17} L${x - 5} ${y - 5} L${x - 8} ${y - 5}Z`); el('path', { fill: look.accent, d: `M${x - 5} ${y - 5} L${x + 5} ${y - 5} L${x + 5.1} ${y - 8} L${x - 5.1} ${y - 8}Z` }, g); break;
+        case 'cap': paint(g, look.accent, PEN * 0.8).setAttribute('d', `M${x - 5} ${y - 2.4} L${x - 6} ${y - 8} Q${x} ${y - 11.6} ${x + 6} ${y - 8} L${x + 5} ${y - 3.4} L${x + 10} ${y - 1.4} Q${x + 3} ${y - 2.8} ${x - 5} ${y - 2.4}Z`); el('circle', { cx: x + 2.4, cy: y - 5.6, r: 1.5, fill: '#e8c23a', stroke: 'currentColor', 'stroke-width': PEN * 0.4 }, g); break;
+        case 'cloche': paint(g, look.accent, PEN * 0.8).setAttribute('d', `M${x - 7} ${y + 0.6} Q${x - 6} ${y - 9.6} ${x + 0.4} ${y - 9.4} Q${x + 6} ${y - 9} ${x + 6.6} ${y - 1.6} L${x + 9} ${y} Q${x} ${y - 2} ${x - 7} ${y + 0.6}Z`); el('path', { fill: '#fdf4e6', stroke: 'currentColor', 'stroke-width': PEN * 0.4, d: oval(x - 3.6, y - 4, 2.4, 2.2) }, g); break;
+        case 'bonnet': paint(g, '#fbf3e2', PEN * 0.8).setAttribute('d', `M${x - 5} ${y + 4} Q${x - 10} ${y - 10} ${x + 0.6} ${y - 9.6} Q${x + 7} ${y - 11} ${x + 8} ${y - 4} Q${x + 3.4} ${y - 5} ${x + 1} ${y - 3} Q${x - 2} ${y} ${x - 5} ${y + 4}Z`); el('path', { fill: look.accent, d: `M${x - 7} ${y - 4} Q${x} ${y - 9} ${x + 7} ${y - 6.4} L${x + 6.6} ${y - 4.4} Q${x} ${y - 6.6} ${x - 6.8} ${y - 1.8}Z` }, g); break;
+        case 'helmet': { const v = el('circle', { cx: x + 0.4, cy: y - 0.6, r: 10, fill: '#d9f1f4', 'fill-opacity': 0.42, stroke: 'currentColor', 'stroke-width': PEN * 0.8 }, g); pen(g, PEN * 0.7).setAttribute('d', `M${x - 4} ${y - 7} q3 -3 7 -2 M${x + 0.4} ${y - 10.6} l0 -5`); el('circle', { cx: x + 0.4, cy: y - 17, r: 1.9, fill: '#e0503f', stroke: 'currentColor', 'stroke-width': PEN * 0.5 }, g); v.dataset.k = '1'; break; }
+        case 'visor': el('path', { fill: look.accent, 'fill-opacity': 0.85, stroke: 'currentColor', 'stroke-width': PEN * 0.6, d: `M${x - 3.6} ${y - 2.4} L${x + 6} ${y - 2.6} L${x + 5.4} ${y + 1.4} L${x - 3.4} ${y + 1}Z` }, g); break;
+        case 'phones': pen(g, PEN * 1.2).setAttribute('d', `M${x - 4.8} ${y} Q${x - 5} ${y - 9} ${x + 0.2} ${y - 8.8} Q${x + 5} ${y - 8.6} ${x + 4.6} ${y - 1}`); el('path', { fill: look.accent, stroke: 'currentColor', 'stroke-width': PEN * 0.7, d: oval(x - 3.6, y + 0.8, 2.6, 3.4) }, g); break;
+        case 'starhat': paint(g, '#4a58b0', PEN * 0.8).setAttribute('d', `M${x - 7} ${y - 2} Q${x} ${y - 4.4} ${x + 7} ${y - 2} Q${x + 2} ${y - 10} ${x - 5} ${y - 21} Q${x - 4.6} ${y - 10} ${x - 7} ${y - 2}Z`); el('path', { fill: '#ffe28a', stroke: 'currentColor', 'stroke-width': PEN * 0.4, d: oval(x - 5.4, y - 21.4, 2.2, 2.2) + oval(x - 1, y - 7, 1, 1) + oval(x - 3, y - 12, 0.9, 0.9) }, g); break;
+        case 'mushroom': paint(g, '#d8503c', PEN * 0.8).setAttribute('d', `M${x - 10} ${y - 2} Q${x - 9} ${y - 13} ${x + 0.4} ${y - 13} Q${x + 10} ${y - 13} ${x + 11} ${y - 2} Q${x} ${y - 5} ${x - 10} ${y - 2}Z`); el('path', { fill: '#fdf6ea', d: oval(x - 4.4, y - 7.6, 1.8, 1.5) + oval(x + 1.6, y - 10, 1.7, 1.4) + oval(x + 6, y - 6, 1.6, 1.3) }, g); break;
+        case 'acorn': paint(g, '#8a5a34', PEN * 0.8).setAttribute('d', `M${x - 7} ${y - 1.4} Q${x - 7} ${y - 9} ${x + 0.4} ${y - 9.6} Q${x + 7.4} ${y - 9} ${x + 7.4} ${y - 1.4} Q${x} ${y - 3.6} ${x - 7} ${y - 1.4}Z M${x - 0.4} ${y - 9.4} l0.4 -4 l1.4 0.2 l-0.4 3.8Z`); pen(g, PEN * 0.4).setAttribute('d', `M${x - 5} ${y - 5} q2.4 2 5 0 t5 0 M${x - 3} ${y - 7.6} q2 1.6 4 0 t3.6 0`); break;
+        case 'leaf': paint(g, '#7fae4a', PEN * 0.8).setAttribute('d', `M${x - 14} ${y - 6} Q${x - 6} ${y - 17} ${x + 3} ${y - 14} Q${x + 13} ${y - 13} ${x + 15} ${y - 5} Q${x + 6} ${y - 8} ${x} ${y - 4.6} Q${x - 7} ${y - 8.4} ${x - 14} ${y - 6}Z`); pen(g, PEN * 0.5).setAttribute('d', `M${x + 1} ${y - 14} L${x} ${y - 5} M${x + 1} ${y - 13} Q${x - 6} ${y - 12} ${x - 11} ${y - 7} M${x + 1} ${y - 13} Q${x + 8} ${y - 12} ${x + 12} ${y - 6.6}`); break;
+        case 'kappa': paint(g, '#4f8a5a', PEN * 0.8).setAttribute('d', `M${x - 6.4} ${y + 1} L${x - 5} ${y - 5} Q${x} ${y - 7.4} ${x + 5} ${y - 5} L${x + 6.4} ${y - 0.4} L${x + 3.4} ${y - 2.4} L${x + 1.4} ${y - 0.6} L${x - 1} ${y - 2.6} L${x - 3.4} ${y}Z`); el('path', { fill: '#d6eef2', stroke: 'currentColor', 'stroke-width': PEN * 0.7, d: oval(x, y - 6.4, 5, 1.7) }, g); break;
+        case 'shell': paint(g, '#f4b8a0', PEN * 0.8).setAttribute('d', `M${x - 5} ${y - 3} Q${x - 12} ${y - 12} ${x - 3} ${y - 15} Q${x + 1} ${y - 18} ${x + 4} ${y - 14.6} Q${x + 12} ${y - 11} ${x + 5} ${y - 3} Q${x} ${y - 5} ${x - 5} ${y - 3}Z`); pen(g, PEN * 0.45).setAttribute('d', `M${x} ${y - 4.4} L${x + 0.6} ${y - 15.6} M${x - 1.6} ${y - 4.2} L${x - 6} ${y - 13} M${x + 1.8} ${y - 4.2} L${x + 6.6} ${y - 12.4}`); break;
+        case 'fin': paint(g, '#5ac0c0', PEN * 0.8).setAttribute('d', `M${x - 5} ${y + 2} Q${x - 11} ${y - 1} ${x - 12} ${y - 8} Q${x - 7} ${y - 8} ${x - 6} ${y - 6} Q${x - 6} ${y - 14} ${x + 1} ${y - 15} Q${x} ${y - 10} ${x + 4.6} ${y - 4} Q${x} ${y - 6} ${x - 3} ${y - 2}Z`); break;
+        case 'fish': { const h = paint(g, '#ff9a5a', PEN * 0.8); h.setAttribute('d', `M${x + 9} ${y - 8} Q${x + 2} ${y - 15} ${x - 6} ${y - 9} L${x - 11} ${y - 13} L${x - 10} ${y - 7.4} L${x - 11} ${y - 3} L${x - 6} ${y - 6.6} Q${x + 2} ${y - 2} ${x + 9} ${y - 8}Z`); el('path', { fill: 'currentColor', d: oval(x + 5, y - 9, 0.9, 0.9) }, g); break; }
+        case 'blossom': for (const [dx, dy, r] of [[-3.4, -5.4, 3], [1, -7.4, 3.2], [4.6, -4.6, 2.6]]) el('path', { fill: '#ffd0dc', stroke: 'currentColor', 'stroke-width': PEN * 0.5, d: oval(x + dx, y + dy, r, r) + oval(x + dx, y + dy, r * 0.3, r * 0.3) }, g); break;
+        case 'lily': paint(g, '#fffdf4', PEN * 0.8).setAttribute('d', `M${x} ${y - 4.6} Q${x - 9} ${y - 7} ${x - 11} ${y - 14} Q${x - 5} ${y - 13} ${x - 3} ${y - 10} Q${x - 3} ${y - 17} ${x + 1} ${y - 20} Q${x + 4} ${y - 16} ${x + 3.6} ${y - 10} Q${x + 7} ${y - 14} ${x + 12} ${y - 13} Q${x + 9} ${y - 6.4} ${x} ${y - 4.6}Z`); break;
+        case 'fishbowl': { el('circle', { cx: x + 0.4, cy: y - 1, r: 10.6, fill: '#bfe6f0', 'fill-opacity': 0.55, stroke: 'currentColor', 'stroke-width': PEN * 0.8 }, g); const h = paint(g, '#f07a4a', PEN * 0.5); h.setAttribute('d', `M${x + 7} ${y - 6} q-3 -3 -6 0 l-3 -2 l0 4 l3 -2 q3 3 6 0Z`); lift = (tip, trail) => h.setAttribute('transform', `translate(${f(trail * 1.4)} 0)`); break; }
+        case 'feather': el('path', { fill: 'none', stroke: look.accent, 'stroke-width': 2, d: `M${x - 4.2} ${y - 2} Q${x} ${y - 3.8} ${x + 4.2} ${y - 2.4}` }, g); paint(g, '#fdf6e2', PEN * 0.7).setAttribute('d', `M${x - 3} ${y - 3} Q${x - 9} ${y - 12} ${x - 5} ${y - 19} Q${x - 0.6} ${y - 12} ${x - 1.6} ${y - 3}Z`); el('path', { fill: '#c8403a', d: `M${x - 6} ${y - 15} L${x - 5} ${y - 18.6} L${x - 3} ${y - 14.6}Z` }, g); break;
+        case 'band': el('path', { fill: 'none', stroke: look.accent, 'stroke-width': 2.4, d: `M${x - 4.4} ${y - 1.8} Q${x} ${y - 3.8} ${x + 4.4} ${y - 2.2}` }, g); break;
+        case 'fan': paint(g, look.accent, PEN * 0.6).setAttribute('d', `M${x - 2} ${y - 5} L${x - 10} ${y - 9} Q${x - 6} ${y - 14} ${x - 0.4} ${y - 13}Z`); break;
+        case 'gilt': paint(g, '#e8b83a', PEN * 0.7).setAttribute('d', `M${x - 5} ${y - 3} L${x - 6} ${y - 9} L${x - 2.4} ${y - 6} L${x} ${y - 12} L${x + 2.6} ${y - 6} L${x + 6} ${y - 9} L${x + 5} ${y - 3} Q${x} ${y - 5} ${x - 5} ${y - 3}Z`); break;
+        case 'plume': paint(g, '#3a3640', PEN * 0.8).setAttribute('d', `M${x - 9} ${y - 2} Q${x} ${y - 5} ${x + 9} ${y - 2} L${x + 5} ${y - 5} Q${x + 4} ${y - 11} ${x} ${y - 11} Q${x - 4.6} ${y - 11} ${x - 5} ${y - 5}Z`); paint(g, look.accent, PEN * 0.6).setAttribute('d', `M${x - 4} ${y - 6} Q${x - 14} ${y - 16} ${x - 15} ${y - 6} Q${x - 10} ${y - 7} ${x - 4} ${y - 5}Z`); break;
         default: break;
     }
     if (look.hair === 'bun' && look.hat === 'none') {

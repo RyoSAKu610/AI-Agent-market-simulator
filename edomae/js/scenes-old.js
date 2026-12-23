@@ -48,7 +48,7 @@ export const SCENES_OLD = {
 
             const mid = v.layer(0.34, 0.86, 0.36, -20);
             mid.row((q, i) => { const w = 90 + rnd() * 60; wood(q, 0, w, 74 + rnd() * 34, rnd, i % 4 === 2 ? 'aki' : i % 3 ? 'leaf' : 'pine', { matD: i % 4 === 2 ? 'beni' : 'leafD', bump: 13 }); return w - 16; });
-            mid.set([-0.92, 0.28, 1.3], q => giant(q, 212, rnd));
+            mid.set([-0.92, 1.34], q => giant(q, 212, rnd));
             mid.set([-0.36, 0.86], q => { // a cliff with a fall
                 M(q, 'M-40 6 L-34 -92 Q-22 -112 -4 -108 L14 -110 Q34 -112 40 -88 L48 6Z', 'stone', SP * 0.6); M(q, 'M-40 -84 Q-30 -112 -4 -110 L14 -112 Q36 -114 46 -84 Q30 -96 14 -98 Q-20 -98 -40 -84Z', 'moss', SP * 0.5);
                 P(q, 'M-26 -78 l4 24 l-5 22 M30 -76 l-3 20 l6 26 M-20 -40 l3 26', SP * 0.45); falls(v, q, 4, -104, 17, 104);
@@ -61,7 +61,7 @@ export const SCENES_OLD = {
                 M(q, 'M-36 -186 Q-14 -214 0 -218 Q14 -214 36 -186Z', 'straw', SP * 0.7); M(q, oval(0, -194, 5, 4), 'lit', SP * 0.4);
                 for (const [x, y] of [[-34, -58], [30, -104], [-30, -152]]) pit(G(q, { transform: `translate(${x} ${y})` }), 0, 15, 14);
             });
-            mid.light(0, -168, 60); mid.light(0.28 * v.half * 0.34, -80, 40); mid.light(-0.92 * v.half * 0.34, -80, 40);
+            mid.light(0, -168, 60); mid.light(-0.92 * v.half * 0.34, -80, 40);
             v.mist(-40, [[0.2, 170, 8, 2], [0.7, 220, 9, 2]], 0.6);
 
             const near = v.layer(0.7, 0.95, 0.14, 4);
@@ -271,7 +271,21 @@ export const SCENES_OLD = {
             v.mist(-92, [[0.0, 300, 13, 1.4], [0.4, 260, 11, 1.4], [0.75, 300, 12, 1.4]], 0.95);
             // terraced fields that hold the sky
             const m0 = v.layer(0.24, 0.95, 0.4, -24);
-            m0.row((q, i) => { const w = 230, n = 7; for (let j = 0; j < n; j++) { const y = -104 + j * 16, a = 112 - j * 18 + Math.sin(i + j) * 8, b = 118 + j * 18 + Math.cos(i * 2 + j) * 8; M(q, `M${f(a)} ${f(y + 6)} Q${f((a + b) / 2)} ${f(y - 7)} ${f(b)} ${f(y + 6)} L${f(b + 14)} ${f(y + 22)} L${f(a - 14)} ${f(y + 22)}Z`, 'moss', SP * 0.5); F(q, `M${f(a + 4)} ${f(y + 7)} Q${f((a + b) / 2)} ${f(y - 3)} ${f(b - 4)} ${f(y + 7)} Q${f((a + b) / 2)} ${f(y + 13)} ${f(a + 4)} ${f(y + 7)}Z`, j % 3 ? 'water' : 'neonY'); } furrows(q, 80, 150, -30, -6, rnd, { rows: 3 }); return w; }, 0);
+            m0.row((q, i) => {
+                // a hillside of paddies: a round shoulder of moss, each step cut along its curve and split by the bunds
+                const w = 250, c = 118 + (i % 3) * 10, H = 104 + (i % 2) * 14;
+                M(q, `M-34 4 Q${f(c - 92)} ${f(-H * 0.5)} ${f(c - 46)} ${f(-H * 0.93)} Q${f(c)} ${f(-H * 1.12)} ${f(c + 48)} ${f(-H * 0.9)} Q${f(c + 96)} ${f(-H * 0.46)} ${w + 34} 4Z`, 'moss', SP * 0.6);
+                for (let j = 0; j < 6; j++) {
+                    const y = -H * 0.86 + j * 15.5, half = 30 + j * 15 + (j % 2) * 7, n = 2 + (j >> 1), dip = 5 + j;
+                    const yy = x => y + dip * Math.pow((x - c) / half, 2);
+                    for (let k = 0; k < n; k++) {
+                        const a = c - half + k / n * 2 * half + 1.4, b = c - half + (k + 1) / n * 2 * half - 1.4, m = (a + b) / 2;
+                        F(q, `M${f(a)} ${f(yy(a))} Q${f(m)} ${f(yy(m) - 1.6)} ${f(b)} ${f(yy(b))} L${f(b)} ${f(yy(b) + 10)} Q${f(m)} ${f(yy(m) + 11.5)} ${f(a)} ${f(yy(a) + 10)}Z`, (i + j + k) % 4 ? 'water' : 'neonY');
+                    }
+                    P(q, `M${f(c - half)} ${f(yy(c - half) + 11.4)} Q${f(c)} ${f(y + 11 - dip * 0.6)} ${f(c + half)} ${f(yy(c + half) + 11.4)}`, SP * 0.5);
+                }
+                return w;
+            }, 0);
             const mid = v.layer(0.38, 0.9, 0.26, -16);
             mid.row((q, i) => { const k = i % 5; if (k === 1 || k === 4) { const w = 74; M(q, rect(6, -26, w - 6, 2), 'tsuchi', SP * 0.6); windows(q, 12, -22, w - 12, -4, 4, 1, rnd, { on: 0.6 }); M(q, `M-6 -22 Q8 -44 18 -62 L${w - 18} -62 Q${w - 8} -44 ${w + 6} -22 Q${w / 2} -18 -6 -22Z`, 'straw', SP * 0.7); P(q, Array.from({ length: 12 }, (_, j) => `M${f(2 + j * 6)} -22 Q${f(8 + j * 5.4)} -44 ${f(18 + j * 3.4)} -60`).join(' '), SP * 0.4); M(q, `M14 -61 Q${w / 2} -68 ${w - 14} -61 L${w - 16} -66 Q${w / 2} -73 16 -66Z`, 'woodD', SP * 0.5); plume(v, q, w * 0.4, -68, { rise: 40, w: 5, n: 4 }); return 80; } if (k === 2) { conifers(q, 0, 60, 92, rnd, 'pine'); return 58; } const w = 70 + rnd() * 30; wood(q, 0, w, 60 + rnd() * 20, rnd, k ? 'leaf' : 'moss'); return w - 12; });
             v.mist(-44, [[0.15, 220, 9, 2.4], [0.55, 260, 10, 2.4], [0.9, 170, 8, 2.4]], 0.8);

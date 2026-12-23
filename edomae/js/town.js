@@ -46,6 +46,27 @@ const DRESS = {
     tenshu: ['白絹の打掛', '檜色の作務衣', '紅の小袖'],
     yume: ['白い作務衣', '墨染の作務衣', '藍の着物']
 };
+// The people of each place wear its colours, and a few of them are not quite people: ears under the
+// moon, a leaf for an umbrella in Tōno, a shell at the Dragon Palace. Colour and hat by hash.
+const FOLK = {
+    jomon: { c: ['#b8623c', '#d9b86a', '#7a9a5a', '#a8483a', '#e0d0a8'], h: ['feather', 'band', 0, 0] },
+    heian: { c: ['#c8485a', '#7fa24a', '#8a6ab8', '#e0a03a', '#3f8a9a', '#f0c0cc'], h: ['eboshi', 'fan', 0] },
+    hiraizumi: { c: ['#e0b23c', '#fbf3dc', '#c8643a', '#5a7a4a', '#8a5a9a'], h: ['gilt', 0, 0] },
+    sengoku: { c: ['#a8322c', '#3f6a7a', '#c9962a', '#5a4a7a', '#e6dcc4'], h: ['kasa', 'plume', 0, 0] },
+    edo: { c: ['#34507a', '#a83a3a', '#6a8a4a', '#c89a3a', '#6a5a8a', '#4a8a8a', '#8a5a3c'], h: [null, null, null, 'fan'] },
+    meiji: { c: ['#7a2e3a', '#2f5a4a', '#3a4a7a', '#b8793a', '#6a4a7a', '#c8b48a'], h: ['tophat', 'bonnet', 'cap', 0] },
+    taisho: { c: ['#c8566a', '#4a7a8a', '#e0a84a', '#7a5a9a', '#3f6a4a', '#efe2c4'], h: ['cloche', 'cap', 'tophat', 0] },
+    showa: { c: ['#ef8a3a', '#3fa0a0', '#e0503f', '#f4ead0', '#e8c23a', '#5a7ac0'], h: ['helmet', 'cloche', 'cap', 0] },
+    reiwa: { c: ['#5ad0c8', '#f08ab0', '#8a7ae0', '#f4d04a', '#4a4a5a', '#f4efe6'], h: ['visor', 'phones', 'cat', 0] },
+    ginga: { c: ['#3a4a9a', '#f0ecff', '#e8a0c0', '#5ab0d0', '#e8c860'], h: ['cap', 'cap', 'starhat', 0] },
+    ihatov: { c: ['#c8703a', '#5a8a5a', '#4a6a9a', '#e6d9b0', '#8a5a6a'], h: ['cat', 'mushroom', 'acorn', 'cap'] },
+    tono: { c: ['#4a6a8a', '#a8443a', '#6a7a4a', '#8a6a4a'], h: ['leaf', 'kappa', 'fox', 0] },
+    sakura: { c: ['#f4c0d0', '#c8506a', '#b8a0d8', '#fbf4f0', '#8aa86a'], h: ['blossom', 'fox', 0] },
+    ryugu: { c: ['#ef8a72', '#3fa8a8', '#f4e0a0', '#5a7ac0', '#d890c0'], h: ['shell', 'fin', 'fish', 0] },
+    tsuki: { c: ['#fbf8ff', '#b8a4e0', '#f4e6a8', '#9ac0d8', '#e8b8d0'], h: ['rabbit', 'rabbit', 'rabbit', 0] },
+    tenshu: { c: ['#f4f0f8', '#8a5ab0', '#c8443a', '#e0b84a', '#4a7a9a'], h: ['gilt', 'eboshi', 0] },
+    yume: { c: ['#f6ecf4', '#6a5a9a', '#c86a7a', '#4a5a7a', '#e8d090'], h: ['fishbowl', 'lily', 'tophat', 0] }
+};
 // animals at home in each family (Edo richest); the charter holds everywhere
 const FAUNA = {
     jomon: ['dog', 'flock'], heian: ['cat', 'ox', 'flock'], hiraizumi: ['horse', 'flock'], sengoku: ['packhorse', 'cat', 'flock'],
@@ -67,11 +88,22 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
     const ringXY = (s, off, lx = 0, ly = 0) => { const a = s / R, x = lx, y = ly - (R - off); return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; };
     const trAt = (s, off, lift = 0) => `rotate(${f((s / R) * 57.29578)}) translate(0 ${f(-(R - off) - lift)})`;
     // a figure-space point of a person → the ring frame
-    const figToRing = (p, fx, fy) => { const k = FS * p.look.scale; return ringXY(p.s, p.off, p.dir * k * (fx - 40), k * (fy - 120)); };
+    const figToRing = (p, fx, fy) => { const k = FS * p.look.scale; return ringXY(p.s, p.off, p.dir * k * (p.look.build || 1) * (fx - 40), k * (fy - 120)); };
 
     function makeFolk(pe, { hint, id, role, s, lane = 0, off, scale = 1, sheet = null, prop = null, pointer = false }) {
         const look = lookOf({ id, sprite_hint: hint }, pe.place, pe.family);
+        const fk = FOLK[pe.family], u = k => hash01(id, k), one = (arr, k) => arr[Math.floor(u(k) * arr.length)];
+        // everyone has a body of their own
+        look.build = lerp(0.86, 1.26, u('build') * u('build2') * 1.6 > 1 ? 1 : u('build') * u('build2') * 1.6); look.head = lerp(0.98, 1.18, u('head')); look.scale = look.scale * lerp(0.92, 1.1, u('tall'));
+        if (fk) {
+            const main = one(fk.c, 'fc'), hat = one(fk.h, 'fh');
+            look.main = main; if (look.garment === 'hakama' || look.garment === 'kimono' || look.garment === 'robe') look.sub = one(fk.c.filter(c => c !== main), 'fs');
+            look.accent = one(fk.c.filter(c => c !== main), 'fa');
+            if (hat) { look.hat = hat; if (look.hair === 'topknot' || look.hair === 'bun') look.hair = 'short'; }
+            else if (hat === 0 && look.hat !== 'kasa') look.hat = 'none';
+        }
         if (scale !== 1) look.scale = scale;
+        if (role === 'child') { look.head = 1.34; look.build = 1; }
         if (sheet) look.sheet = sheet;
         if (prop) look.prop = prop;
         if (role === 'child' && look.gaitKind !== 'walk') look.gaitKind = 'walk';

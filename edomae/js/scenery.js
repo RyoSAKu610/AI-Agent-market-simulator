@@ -28,12 +28,12 @@ export function ridge(g, x0, x1, h, mat, { ink = 0.7, folds = 0, rnd = null, ste
 /** One peak with concave flanks; `snow` caps it down to a ragged line. */
 export function peak(g, x, w, h, mat, { snow = 0, rnd = Math.random, ink = 0.8, skew = 0 } = {}) {
     const top = x + skew, L = [x - w / 2, 14], R = [x + w / 2, 14];
-    F(g, `M${f(L[0])} ${L[1]} Q${f(lerp(L[0], top, 0.62))} ${f(-h * 0.26)} ${f(top - w * 0.03)} ${f(-h)} L${f(top + w * 0.035)} ${f(-h * 0.985)} Q${f(lerp(R[0], top, 0.62))} ${f(-h * 0.28)} ${f(R[0])} ${R[1]}Z`, mat);
-    P(g, `M${f(L[0])} ${L[1]} Q${f(lerp(L[0], top, 0.62))} ${f(-h * 0.26)} ${f(top - w * 0.03)} ${f(-h)} L${f(top + w * 0.035)} ${f(-h * 0.985)} Q${f(lerp(R[0], top, 0.62))} ${f(-h * 0.28)} ${f(R[0])} ${R[1]}`, SP * ink);
+    F(g, `M${f(L[0])} ${L[1]} Q${f(lerp(L[0], top, 0.62))} ${f(-h * 0.26)} ${f(top - w * 0.012)} ${f(-h)} L${f(top + w * 0.004)} ${f(-h * 0.985)} L${f(top + w * 0.018)} ${f(-h * 0.99)} Q${f(lerp(R[0], top, 0.62))} ${f(-h * 0.28)} ${f(R[0])} ${R[1]}Z`, mat);
+    P(g, `M${f(L[0])} ${L[1]} Q${f(lerp(L[0], top, 0.62))} ${f(-h * 0.26)} ${f(top - w * 0.012)} ${f(-h)} L${f(top + w * 0.004)} ${f(-h * 0.985)} L${f(top + w * 0.018)} ${f(-h * 0.99)} Q${f(lerp(R[0], top, 0.62))} ${f(-h * 0.28)} ${f(R[0])} ${R[1]}`, SP * ink);
     if (snow) {
         // where the flank is at a given height (both flanks are the quadratics above)
         const at = (A, end, v) => { const c = [lerp(A[0], top, 0.62), -h * (A === L ? 0.26 : 0.28)], u = 1 - v; return [u * u * end[0] + 2 * u * v * c[0] + v * v * A[0], u * u * end[1] + 2 * u * v * c[1] + v * v * A[1]]; };
-        const eL = [top - w * 0.03, -h], eR = [top + w * 0.035, -h * 0.985], vv = snow * 0.62, a = at(L, eL, vv), b = at(R, eR, vv), z = [], n = 7;
+        const eL = [top - w * 0.012, -h], eR = [top + w * 0.018, -h * 0.99], vv = snow * 0.4, a = at(L, eL, vv), b = at(R, eR, vv), z = [], n = 7;
         const lp = [], rp = []; for (let i = 0; i <= 4; i++) { lp.push(at(L, eL, vv * (1 - i / 4))); rp.push(at(R, eR, vv * (i / 4))); }
         for (let i = 1; i < n; i++) z.push(`L${f(lerp(b[0], a[0], i / n))} ${f(lerp(b[1], a[1], i / n) + (i % 2 ? h * 0.12 * (0.6 + rnd()) : -h * 0.06 * rnd()))}`);
         M(g, `M${lp.map(q => `${f(q[0])} ${f(q[1])}`).join(' L')} L${rp.map(q => `${f(q[0])} ${f(q[1])}`).join(' L')} ${z.join(' ')}Z`, 'snow', SP * 0.45);

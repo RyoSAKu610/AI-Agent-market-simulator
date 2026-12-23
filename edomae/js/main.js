@@ -23,12 +23,14 @@ import { createTown } from './town.js';
 import { frameFor } from './frame.js';
 import { rainAt, wetness } from './watermath.js';
 import { companionOf } from './looks.js';
+import { CHARACTER_PROFILES } from '../../zipangu/js/character-profiles.js';
 import { headline, pickHeadline, SHEET_TITLE } from './news.js';
 import { buildDistrict, emptyLive } from './buildings.js';
 import { torii as makeTorii, SP, oval } from './kit.js';
 import { createSky } from './sky.js';
 import { createEdoscape } from './edoscape.js';
 import { createVistas } from './vistas.js';
+import { drawUnder } from './underworld.js';
 import { createEdoStreet } from './edostreet.js';
 import { materialsAt, writeMaterials, skyGrade, shadowAt } from './materials.js';
 import { createLife } from './life.js';
@@ -130,8 +132,20 @@ for (const entry of layout.places) {
     const live = emptyLive();
     const rnd = seeded(Math.floor(hash01(entry.id, 'place') * 2147483646) + 1);
     const at = u => `rotate(${f((u / R) * 57.29578)}) translate(0 ${f(-R)})`;
-    groundFor(pg, entry, rnd);
     const waterSpans = [], blossoms = [], fireflies = [], built = [];
+    // something that answers a tap: v is 1 at the tap and falls to 0, n counts the taps, since is seconds after it
+    const toyFor = key => (node, title, line, { fall = 0.5 } = {}) => {
+        const q = { v: 0, n: 0, since: 99, fall };
+        node.classList.add('toy');
+        node.addEventListener('pointerup', e => { if (e.__dragged) return; q.v = 1; q.n++; q.since = 0; showToy({ id: `${key}/${title}`, title, line: typeof line === 'function' ? line(q.n) : line, place: entry }); });
+        live.toys.push(q); return q;
+    };
+    groundFor(pg, entry, rnd);
+    if (entry.family !== 'edo') {
+        const fns = [], ug = el('g', { class: 'under' }, pg);
+        drawUnder({ g: ug, gl: el('g', {}, pgl), entry, rnd: seeded(Math.floor(hash01(entry.id, 'under') * 2147483646) + 1), R, toy: toyFor(entry.id), anim: fn => fns.push(fn) });
+        live.acts.push({ s: entry.mid, w: (entry.s1 - entry.s0) / 2 + 40, toys: live.toys.slice(), fns });
+    }
     for (const d of entry.districts) {
         const u = d.s - entry.s0;
         const g = el('g', { transform: at(u), 'data-district': d.id }, pg);
@@ -141,15 +155,8 @@ for (const entry of layout.places) {
         const nw = live.windows.length, nl = live.lanterns.length;
         const before = { waters: live.waters.length, blossoms: live.blossoms.length, fireflies: live.fireflies.length };
         const drnd = seeded(d.seed);
-        // something on the street that answers a tap: v is 1 at the tap and falls to 0, n counts the taps, since is seconds after it
-        const toy = (node, title, line, { fall = 0.5 } = {}) => {
-            const q = { v: 0, n: 0, since: 99, fall };
-            node.classList.add('toy');
-            node.addEventListener('pointerup', e => { if (e.__dragged) return; q.v = 1; q.n++; q.since = 0; showToy({ id: `${d.id}/${title}`, title, line: typeof line === 'function' ? line(q.n) : line, place: entry }); });
-            live.toys.push(q); return q;
-        };
         const nt = live.toys.length, na = live.anims.length;
-        buildDistrict(d, { g, gl, hl, rnd: drnd, pick: arr => arr[Math.floor(drnd() * arr.length)], live, W, toy });
+        buildDistrict(d, { g, gl, hl, rnd: drnd, pick: arr => arr[Math.floor(drnd() * arr.length)], live, W, toy: toyFor(d.id) });
         live.acts.push({ s: d.s, w: d.w / 2 + 30, toys: live.toys.slice(nt), fns: live.anims.slice(na) });
         for (const w of live.windows.slice(nw)) w.at = d.s;
         for (const l of live.lanterns.slice(nl)) l.at = d.s;
@@ -197,73 +204,18 @@ function groundAfter(pg, entry, live, rnd) {
         ink.push('M' + pts.join('L'));
         for (let i = 0; i < (b - a) / 7; i++) { const u = a + rnd() * (b - a), k = (u - a) / Math.max(1, b - a), [x, y] = ringPt(u, R - 27 - 10 * Math.sin(Math.PI * k) + rnd() * 3); ink.push(oval(x, y, 1.6 + rnd() * 1.4, 1 + rnd())); }
     }
-    for (const d of entry.districts) {
-        if (!/蔵|宝庫|倉/.test((d.district.landmarks || []).map(l => l.name_ja).join(' ') + d.district.name_ja)) continue;
-        const u0 = d.x0 - entry.s0 + d.w * 0.55, u1 = u0 + 26, top = R - 25, bot = R - 50;
-        ink.push(`M${pt(ringPt(u0, top))} L${pt(ringPt(u0, bot))} L${pt(ringPt(u1, bot))} L${pt(ringPt(u1, top))}`);
-        for (let i = 0; i < 3; i++) { const [x, y] = ringPt(u0 + 5 + i * 8, bot + 1); ink.push(`M${f(x - 2.6)} ${f(y)} Q${f(x - 3.6)} ${f(y - 5)} ${f(x - 1.6)} ${f(y - 8)} L${f(x + 1.6)} ${f(y - 8)} Q${f(x + 3.6)} ${f(y - 5)} ${f(x + 2.6)} ${f(y)}Z`); }
-    }
     if (tone.length) el('path', { d: tone.join(' '), fill: '#8fa9b0', stroke: 'none', 'data-tint': '#8fa9b0', opacity: 0.8 }, pg);
     if (ink.length) el('path', { d: ink.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.55, opacity: 0.7, 'stroke-linecap': 'round' }, pg);
 }
 
 // street paving and a little of each place's ground, so the globe visibly turns
 function groundFor(pg, entry, rnd) {
-    if (entry.family === 'edo') return [];
-    const ticks = [], under = [];
-    const span = entry.s1 - entry.s0;
+    if (entry.family === 'edo') return;
+    const ticks = [], span = entry.s1 - entry.s0;
     const ringPt = (u, r) => { const a = u / R; return [Math.sin(a) * r, -Math.cos(a) * r]; };
     const step = entry.family === 'ginga' ? 7 : entry.family === 'meiji' || entry.family === 'reiwa' ? 11 : 17;
-    for (let u = 4; u < span; u += step + rnd(-1, 1)) {
-        const a = ringPt(u, R - 20.6), b = ringPt(u - 0.6, R - 23.4);
-        ticks.push(`M${pt(a)} L${pt(b)}`);
-    }
-    if (entry.family === 'ginga') {
-        for (const r of [R - 12, R - 15]) { const a = ringPt(0, r), b = ringPt(span / 2, r), c = ringPt(span, r); under.push(`M${pt(a)} A${f(r)} ${f(r)} 0 0 1 ${pt(c)}`); }
-    }
-    for (let i = 0; i < Math.round(span / 40); i++) {
-        const u = rnd(10, span - 10), r = R - rnd(34, 230), [x, y] = ringPt(u, r), w = rnd(2, 6);
-        under.push(i % 3 ? oval(x, y, w, w * 0.6) : `M${f(x - w)} ${f(y)} q${f(w)} ${f(-w * 0.6)} ${f(w * 2)} 0`);
-    }
-    // the earth in cut-away: wavy strata that follow the globe, broken now and then
-    const strata = [];
-    for (const [r0, amp, gapP] of [[R - 38, 1.6, 0.18], [R - 62, 2.4, 0.12], [R - 96, 3, 0.2], [R - 140, 3.4, 0.16], [R - 196, 4, 0.22]]) {
-        let u = rnd(0, 20), first = true;
-        while (u < span) {
-            const len = rnd(60, 180), d = [];
-            for (let v = u; v < Math.min(span, u + len); v += 8) d.push(`${d.length ? 'L' : 'M'}${pt(ringPt(v, r0 + Math.sin(v * 0.05 + r0) * amp + rnd(-0.6, 0.6)))}`);
-            if (d.length > 1) strata.push(d.join(' '));
-            u += len + (rnd() < gapP ? rnd(30, 80) : rnd(6, 14));
-            first = false;
-        }
-    }
-    // under each district: stone footings beneath buildings, roots beneath trees and fields
-    const foot = [], roots = [];
-    const rooted = ['jomon', 'tono', 'sakura', 'heian', 'yume', 'ihatov', 'tsuki', 'hiraizumi'].includes(entry.family);
-    for (const d of entry.districts) {
-        const u0 = d.x0 - entry.s0, u1 = d.x1 - entry.s0;
-        if (rooted) for (let k = 0; k < 3; k++) {
-            const u = lerp(u0 + 20, u1 - 20, rnd()), dep = rnd(30, 70);
-            let [x, y] = ringPt(u, R - 22); const path = [`M${pt([x, y])}`];
-            let uu = u; for (let i = 1; i <= 5; i++) { uu += rnd(-6, 6); path.push(`L${pt(ringPt(uu, R - 22 - dep * i / 5))}`); }
-            roots.push(path.join(' '));
-            const [bx, by] = ringPt(uu, R - 22 - dep * 0.6); roots.push(`M${f(bx)} ${f(by)} q${f(rnd(-8, 8))} ${f(rnd(4, 10))} ${f(rnd(-12, 12))} ${f(rnd(10, 18))}`);
-        } else for (let u = u0 + 8; u < u1 - 8; u += rnd(9, 14)) {
-            const a = ringPt(u, R - 25), b = ringPt(u + 8, R - 25), c = ringPt(u + 8, R - 31), e = ringPt(u, R - 31);
-            foot.push(`M${pt(a)} L${pt(b)} L${pt(c)} L${pt(e)}Z`);
-        }
-    }
-    if (entry.family === 'jomon') for (let i = 0; i < 6; i++) {
-        // pottery shards in the soil, cord-marked
-        const [x, y] = ringPt(rnd(20, span - 20), R - rnd(60, 160));
-        under.push(`M${f(x - 5)} ${f(y)} L${f(x - 3)} ${f(y - 4)} L${f(x + 4)} ${f(y - 3)} L${f(x + 5)} ${f(y + 1)}Z M${f(x - 3)} ${f(y - 2)} l2 1 l2 -1 l2 1`);
-    }
-    const p1 = el('path', { d: ticks.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.5 }, pg);
-    const p2 = el('path', { d: under.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.5, opacity: 0.6 }, pg);
-    el('path', { d: strata.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.5, opacity: 0.42, 'stroke-linecap': 'round' }, pg);
-    if (foot.length) el('path', { d: foot.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.5, opacity: 0.55 }, pg);
-    if (roots.length) el('path', { d: roots.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.6, opacity: 0.5, 'stroke-linecap': 'round' }, pg);
-    return [p1, p2];
+    for (let u = 4; u < span; u += step + rnd(-1, 1)) ticks.push(`M${pt(ringPt(u, R - 20.6))} L${pt(ringPt(u - 0.6, R - 23.4))}`);
+    el('path', { d: ticks.join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.5 }, pg);
 }
 
 // ------------------------------------------------------------------ the economy's feed (what the 瓦版 print)
@@ -282,7 +234,7 @@ const town = createTown({
 let selected = null;
 const residents = createResidents({
     layer: walkersL, glowLayer: walkerGlowL, layout, W, eco, toriiOf: id => toriiByPlace.get(id),
-    onTap: r => { residents.greet(r); showResident(r); },
+    onTap: r => { tapsOn.set(r.id, selected === r ? (tapsOn.get(r.id) || 0) + 1 : 0); residents.greet(r); showResident(r); },
     onTrade: (r, m) => town.residentTrade(r, m, W.byId.good.get(m.good)),
     weather: town.weather,
     onStep: (r, pose) => town.footfall(r, pose, (layout.byDistrict.get(r.district) || {}).place)
@@ -400,12 +352,16 @@ card.addEventListener('keydown', e => {
 });
 
 // ------------------------------------------------------------------ captions inside the card
+const tapsOn = new Map();
 function showResident(r) {
     selected = r;
     const a = r.a, d = W.byId.district.get(a.at || r.district || a.home);
     const pl = d ? W.byId.place.get(d.home) : null;
     const where = a.at ? `${districtShortJa(d)}・${placeShortJa(pl)}` : a.target ? `${districtShortJa(W.byId.district.get(a.target))}へ移動中` : '';
-    fillCaption(r.def.name || r.def.name_ja, a.activity || '', where, `../zipangu/#/agent/${r.id}`, '住人のページへ →');
+    // who they are, then what they are doing; each further tap turns to something else about them
+    const who = CHARACTER_PROFILES[r.id], n = tapsOn.get(r.id) || 0, name = r.def.name || r.def.name_ja;
+    const says = who ? [who.gesture, `「${who.answer}」`, `ねがい：${who.wish}`, `いまの気分：${who.mood}`] : [];
+    fillCaption(name, says.length ? says[n % says.length] : a.activity || '', [a.activity, where].filter(Boolean).join('　'), `../zipangu/#/agent/${r.id}`, '住人のページへ →', r.cast ? r.cast.trait : '');
 }
 function showReader(p) {
     selected = null;
@@ -426,9 +382,10 @@ function showCreature(c) {
     const homes = (c.home || []).map(id => districtShortJa(W.byId.district.get(id))).filter(Boolean).slice(0, 2).join('・');
     fillCaption((c.name_ja || '').replace(/（[^）]*）/g, ''), c.name_en || '', homes, `../zipangu/#/creature/${c.id}`, '図鑑で見る →');
 }
-function fillCaption(title, line, where, href, label) {
+function fillCaption(title, line, where, href, label, trait = '') {
     const cap = hud.cap;
     cap.querySelector('b').textContent = title;
+    cap.querySelector('.cap-trait').textContent = trait;
     cap.querySelector('.cap-line').textContent = line;
     cap.querySelector('.cap-where').textContent = where;
     const a = cap.querySelector('a'); if (href) { a.href = href; a.textContent = label; a.hidden = false; } else a.hidden = true;

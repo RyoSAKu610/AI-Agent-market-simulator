@@ -133,13 +133,13 @@ export function createSky(root, glow, defs) {
             for (const k of kites) {
                 if (k.up < 0) k.up = fly;                 // as the scene opens they are already up, or already in
                 k.up += Math.max(-dt * 0.5, Math.min(dt * 0.25, fly - k.up));
-                const kv = clamp(k.up, 0, 1), hid = kv < 0.02 ? 'none' : '';
+                const kv = clamp(k.up, 0, 1), here = clamp(kiteAir * 2 - 0.4, 0, 1), hid = kv < 0.02 || here < 0.02 ? 'none' : '';
                 k.kg.style.display = hid; k.str.style.display = hid;
                 if (hid) continue;
                 const a = k.p.step(wind * 0.6, dt), b = k.q.step(wind * 1.4, dt), sky = Math.max(30, horizon - top - 190);
                 const x = VW * k.u + a * 26, y = lerp(horizon - 110, top + 22 + sky * k.v, kv) + Math.abs(a) * 8;
                 k.kg.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(a * 40 + b * 20)}) scale(1.15)`);
-                k.kg.setAttribute('opacity', f(Math.min(1, kv * 3))); k.str.setAttribute('opacity', f(0.45 * Math.min(1, kv * 3)));
+                k.kg.setAttribute('opacity', f(here * Math.min(1, kv * 3))); k.str.setAttribute('opacity', f(0.45 * here * Math.min(1, kv * 3)));
                 k.tail.setAttribute('d', `M-5 9.4 q${f(-2 - b * 6)} 8 ${f(-b * 8)} 15 q2 7 ${f(-b * 10)} 14 M5 9.4 q${f(2 - b * 6)} 9 ${f(-b * 8)} 16 q-2 6 ${f(-b * 10)} 13`);
                 // the line sags away behind the roofs, a short way off, not across the whole sky
                 k.str.setAttribute('d', `M${f(x)} ${f(y)} Q${f(x - 10)} ${f(lerp(y, horizon, 0.62))} ${f(x - 34)} ${f(horizon - 96 * (1 - far))}`);

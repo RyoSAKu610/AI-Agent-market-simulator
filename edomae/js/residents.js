@@ -11,10 +11,13 @@ import { place, el, f } from './lib/ink.js';
 import { clamp, ease, smooth } from './lib/motion.js';
 import { createFigure } from './figure.js';
 import { lookOf } from './looks.js';
+import { CAST, castLook } from './cast.js';
+import { REGALIA } from './regalia.js';
 import { familyOf, arcDelta, standSpot, hash01 } from './layout.js';
 
 export const FS = 0.5;                     // figure scale: figures ≈ 48 scene units tall
 const LANES = [5, 10, 15];                 // feet this far below the building line
+const SIGN = 3.4;                          // seconds a signature gesture lasts
 const FADE = 0.9;                          // seconds to step through a torii
 
 export function createResidents({ layer, glowLayer, layout, W, eco, onTap, toriiOf, passerPlaces = [], onTrade = null, onStep = null, weather = null }) {
@@ -28,34 +31,54 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         if (!a) continue;
         const home = W.byId.district.get(def.home);
         const pl = home ? W.byId.place.get(home.home) : null;
-        const look = lookOf(def, pl, familyOf(pl));
-        const fig = createFigure(layer, glowLayer, look);
+        const cast = CAST[def.id], base = lookOf(def, pl, familyOf(pl)), look = castLook(base, cast);
+        const fig = createFigure(layer, glowLayer, look, { regalia: REGALIA[def.id] });
         const lane = look.lane;
         const r = {
-            id: def.id, def, a, look, fig, lane, off: LANES[lane],
+            id: def.id, def, a, look, fig, lane, cast, habit: (cast ? cast.habit : 12) * (0.4 + hash01(def.id, 'habit')), partner: null, off: LANES[lane],
             s: 0, dir: hash01(def.id, 'dir') < 0.5 ? 1 : -1, phase: hash01(def.id, 'ph'), go: 0, goT: 0,
             mode: 'gone', purpose: null, target: 0, district: null, queue: [], fade: 1, fadeT: 0,
-            gest: null, gestT: 0, act: { bow: 0, reach: 0, chin: 0, start: 0 }, startT: -1, lastStage: a.stage,
+            gest: null, gestT: 0, act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 }, startT: -1, lastStage: a.stage,
             idle: 4 + hash01(def.id, 'idle') * 10, visible: false, shown: null, tip: 0
         };
         if (a.at && layout.byDistrict.has(a.at)) { r.mode = 'stand'; r.district = a.at; r.s = standSpot(layout, r.id, a.at); }
-        fig.g.addEventListener('pointerup', e => { if (!e.__dragged) onTap && onTap(r); });
-        fig.g.style.cursor = 'pointer';
+        if (cast && cast.partner) {
+            // two people under one name: the second keeps a pace behind on their own legs
+            const q = cast.partner, l2 = castLook({ ...base, id: q.id, stoop: 0, breath: base.breath + 0.7 }, q);
+            r.partner = { look: l2, fig: createFigure(layer, glowLayer, l2, { regalia: REGALIA[q.id] }), s: r.s, dir: r.dir, go: 0, phase: 0.4, act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 } };
+        }
+        for (const q of r.partner ? [fig, r.partner.fig] : [fig]) { q.g.addEventListener('pointerup', e => { if (!e.__dragged) onTap && onTap(r); }); q.g.style.cursor = 'pointer'; }
         list.push(r); byId.set(r.id, r);
     }
     // front lanes over back lanes, once (lanes never change)
-    list.slice().sort((x, y) => x.lane - y.lane).forEach(r => layer.appendChild(r.fig.g));
+    list.slice().sort((x, y) => x.lane - y.lane).forEach(r => { if (r.partner) layer.appendChild(r.partner.fig.g); layer.appendChild(r.fig.g); });
 
-    const speedOf = r => r.fig.gait.speed * FS * r.look.scale;
+    const speedOf = r => r.fig.gait.speed * FS * r.look.scale * (r.look.build || 1);
     const toriiS = placeId => { const p = layout.byPlace.get(placeId); return p ? p.torii : 0; };
 
-    function setTransform(r) {
+    function setTransform(r, off = r.off) {
         const deg = (r.s / R) * 57.29578;
-        const tr = `rotate(${f(deg)}) translate(0 ${f(-(R - r.off))})`;
+        const tr = `rotate(${f(deg)}) translate(0 ${f(-(R - off))})`;
         r.fig.g.setAttribute('transform', tr);
         r.fig.glowRoot.setAttribute('transform', tr);
         place(r.fig.body, 0, 0, r.dir, FS * r.look.scale);
         place(r.fig.glowBody, 0, 0, r.dir, FS * r.look.scale);
+    }
+
+    const signing = r => { r.gest = 'sig'; r.gestT = 0; };
+
+    // the companion of a pair walks to a pace behind the other, at their own gait's speed
+    function follow(r, t, dt, P, wind) {
+        const p = r.partner, back = r.mode === 'in' || r.mode === 'out' ? 8 : 25, d = arcDelta(p.s, r.s - r.dir * back, L), v = speedOf(p);
+        if (Math.abs(d) > 130) { p.s += d; p.go = 0; }
+        const goT = Math.abs(d) > (p.go > 0.1 ? v * 0.24 : 7) && !r.gest ? 1 : 0;
+        p.go = clamp(p.go + (goT > p.go ? dt * 2.4 : -dt * 2.6), 0, 1);
+        p.dir = p.go > 0.05 ? (d > 0 ? 1 : -1) : r.dir;
+        const ds = Math.min(Math.abs(d), v * p.go * dt * R / (R - r.off + 2));
+        p.s = (((p.s + Math.sign(d) * ds) % L) + L) % L; p.phase += (dt / p.fig.gait.period) * p.go;
+        p.act.sig = r.act.sig; p.act.sigT = r.act.sigT; p.act.umb = r.act.umb;
+        setTransform(p, r.off - 2); p.fig.g.style.opacity = r.fade < 1 ? f(r.fade) : '';
+        p.fig.update({ phase: p.phase, go: p.go, t: t + 1.3, dt, P, wind, act: p.act, tip: 0 });
     }
 
     function startWalk(r, target, purpose) {
@@ -137,7 +160,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             }
             const vis = r.mode !== 'gone' && visibleAt(r.s, view);
             r.visible = vis;
-            if (r.shown !== vis) { r.fig.g.style.display = vis ? '' : 'none'; r.fig.glowRoot.style.display = vis ? '' : 'none'; r.shown = vis; }
+            if (r.shown !== vis) { for (const q of r.partner ? [r.fig, r.partner.fig] : [r.fig]) { q.g.style.display = vis ? '' : 'none'; q.glowRoot.style.display = vis ? '' : 'none'; } r.shown = vis; }
             if (!vis) { if (r.mode === 'out' || r.mode === 'in') snapStep(r); continue; }
 
             // --- gestures
@@ -147,7 +170,8 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
                 const v = T < 0.5 ? 0 : T < 1.0 ? ease((T - 0.5) / 0.5) : T < 1.9 ? 1 : 1 - ease((T - 1.9) / 0.6);
                 r.act.bow = g === 'bow' ? v : 0;
                 r.act.reach = g === 'reach' ? v : 0;
-                if (T > 2.6) { r.gest = null; r.act.bow = 0; r.act.reach = 0; }
+                r.act.sig = g === 'sig' ? smooth(0, 0.4, T) * (1 - smooth(SIGN - 0.6, SIGN - 0.05, T)) : 0; r.act.sigT = T;
+                if (T > (g === 'sig' ? SIGN : 2.6)) { r.gest = null; r.act.sig = 0; r.act.bow = 0; r.act.reach = 0; }
             }
             const thinking = a.stage === 'think' && r.mode === 'stand';
             r.act.chin = clamp(r.act.chin + (thinking ? dt : -dt) * 2, 0, 1);
@@ -156,8 +180,10 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
 
             // --- idle life: now and then a few steps along the frontage
             if (r.mode === 'stand' && !r.gest && !r.external && !thinking && r.queue.length === 0) {
-                r.idle -= dt;
-                if (r.idle < 0) {
+                r.idle -= dt; r.habit -= dt;
+                // now and then they simply do the thing they do
+                if (r.habit < 0 && r.cast && r.go < 0.02) { signing(r); r.habit = r.cast.habit * (0.8 + Math.random() * 0.9); }
+                else if (r.idle < 0) {
                     const d = layout.byDistrict.get(r.district);
                     if (d) startWalk(r, clamp(r.s + (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 18), d.x0 + 12, d.x1 - 12), 'potter');
                     r.idle = 7 + Math.random() * 12;
@@ -188,6 +214,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             r.fig.g.style.opacity = r.fade < 1 ? f(r.fade) : '';
             r.act.umb = clamp((r.act.umb || 0) + (weather && weather.rain > 0.12 ? dt : -dt) * 1.6, 0, 1);
             const pose = r.fig.update({ phase: r.phase, go: r.go, t, dt, P, wind, act: r.act, tip: r.tip });
+            if (r.partner) follow(r, t, dt, P, wind);
             if (onStep) onStep(r, pose);
         }
     }
@@ -204,7 +231,8 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             if (plan) { r.after = plan.start; startWalk(r, plan.spot, 'potter'); }
             else { r.gest = m.action === 'sell' ? 'bow' : 'reach'; r.gestT = 0; }
         },
-        greet(r) { if (!r.gest) { r.gest = 'bow'; r.gestT = 0; } },
+        greet(r) { if (!r.external && (!r.gest || r.gestT > 1.6)) signing(r); },
+        signing,
         speedOf
     };
 }
