@@ -8,10 +8,7 @@
 
 import { el, f } from './lib/ink.js';
 import { lerp } from './lib/motion.js';
-import {
-    SP, GOLD, P, S, B, C, M, F, G, shade, rect, wallRect, oval, text, tileRoof, thatchRoof, brick, pane,
-    chochin, lamp, smoke, kokuDial, banner, pine, blossomTree, roundTree, bamboo, barrel, asagao
-} from './kit.js';
+import { SP, GOLD, P, B, M, F, G, shade, rect, wallRect, oval, text, tileRoof, thatchRoof, brick, pane, chochin, lamp, smoke, kokuDial, banner, pine, blossomTree, roundTree, bamboo } from './kit.js';
 
 const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 const box = (g, x0, y0, x1, y1, mat, w = SP * 0.8) => M(g, rect(x0, y0, x1, y1), mat, w);

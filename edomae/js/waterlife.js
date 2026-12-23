@@ -4,9 +4,9 @@
 // Motion is keyed or ballistic; nothing here allocates per frame.
 
 import { el, f, pt, PAPER } from './lib/ink.js';
-import { clamp, lerp, ease, smooth } from './lib/motion.js';
+import { clamp, lerp, ease } from './lib/motion.js';
 import { nightTint } from './lib/daynight.js';
-import { SP, S, P, B, C, oval, rect } from './kit.js';
+import { SP, S, P, B, C, oval } from './kit.js';
 import { createSurface } from './water.js';
 import { createSitter } from './sitter.js';
 

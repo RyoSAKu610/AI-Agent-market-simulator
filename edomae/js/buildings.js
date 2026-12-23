@@ -9,10 +9,7 @@
 
 import { el, f, PAPER } from './lib/ink.js';
 import { lerp, smooth, ease } from './lib/motion.js';
-import {
-    SP, P, S, B, C, G, rect, wallRect, oval, text, tileRoof, hisashi, thatchRoof, koshi, mushiko, shojiGrid, brick, pane,
-    M, F, shade, noren, chochin, lamp, smoke, kokuDial, banner, pine, blossomTree, roundTree, cedar, bamboo, barrel, well, bench, water, GOLD, hoshigaki, asagao
-} from './kit.js';
+import { SP, P, S, B, C, G, rect, wallRect, oval, text, tileRoof, hisashi, thatchRoof, koshi, mushiko, shojiGrid, brick, pane, M, shade, noren, chochin, lamp, smoke, kokuDial, banner, pine, cedar, bamboo, barrel, well, bench, water, hoshigaki, asagao } from './kit.js';
 import { createSitter } from './sitter.js';
 import { createSurface } from './water.js';
 import { createBoat, createFrog, createTub, createBucket } from './waterlife.js';

@@ -11,7 +11,7 @@
 import { el, f } from './lib/ink.js';
 import { clamp, lerp, smooth, seeded } from './lib/motion.js';
 import { mix, rgb, toRGB } from './lib/daynight.js';
-import { SP, P, M, F, G, rect, oval, shade, tileRoof, pine, roundTree } from './kit.js';
+import { SP, P, M, F, G, rect, shade, tileRoof, pine, roundTree } from './kit.js';
 import { materialsAt, writeMaterials } from './materials.js';
 
 // ------------------------------------------------------------------ pieces (base on y = 0, x from the left edge)

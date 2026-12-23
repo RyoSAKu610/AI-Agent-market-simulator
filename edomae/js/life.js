@@ -6,9 +6,9 @@
 // the globe). ring(u, h) turns "arc offset u from the place start, height h above
 // the street" into that frame.
 
-import { el, pen, shape, blot, f, pt, PAPER } from './lib/ink.js';
+import { el, pen, blot, f, PAPER } from './lib/ink.js';
 import { clamp, lerp, smooth, seeded, spring } from './lib/motion.js';
-import { nightTint, toRGB, rgb, mix } from './lib/daynight.js';
+import { nightTint } from './lib/daynight.js';
 import { SP, oval } from './kit.js';
 
 const ARCH = { butterfly: 'butterfly', insect: 'dragonfly', bird: 'bird', fish: 'fish', jellyfish: 'jelly', beast: 'beast', dragon: 'dragon' };

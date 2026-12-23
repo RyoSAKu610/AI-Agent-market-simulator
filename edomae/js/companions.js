@@ -8,8 +8,8 @@
 // Positions are in the ring frame. `at(fx, fy)` turns a point in the owner's figure space
 // into the ring frame; `angle()` gives the ground's tilt there (so a perch stays level).
 
-import { el, f, pt, PAPER } from './lib/ink.js';
-import { spring, clamp, lerp, ease, smooth } from './lib/motion.js';
+import { el, f } from './lib/ink.js';
+import { spring, clamp, lerp, ease } from './lib/motion.js';
 import { toRGB, rgb, mix } from './lib/daynight.js';
 import { SP, oval } from './kit.js';
 

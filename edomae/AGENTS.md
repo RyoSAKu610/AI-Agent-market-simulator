@@ -1,15 +1,16 @@
 # AGENTS.md — 江戸前 Edomae (edomae/)
 
 Rules for every coding agent working inside `edomae/`. This folder is its own
-project: the world of 万華京ジパング drawn as a line-art globe seen from the side,
-with an Edo street at its heart. It reads Zipangu's world and economy; it never
+project: the world of 万華京ジパング drawn as a line-art globe seen from the side.
+Eighteen time-slices, each with its own landscape, street, underground and people. It reads Zipangu's world and economy; it never
 changes them.
 
 > **日本語要約** — 江戸前は、万華京ジパングの世界を横から見た線画の地球として描く別プロジェクトです。
 > 世界データと経済（`zipangu/world/`、`zipangu/js/data.js`、`zipangu/js/sim.js`）は上流として
 > 読むだけで、書き換えません。線画の掟（手足は2本の開いた線、定規のような直線を引かない、
 > 足は地面に着く、インクは currentColor、紙は .pp、自由なサイン波で人を動かさない、ノードは一度だけ作る）
-> を守り、史実と憲章の掟は zipangu を引き継ぎます。`bash edomae/tools/check.sh` が通ること。
+> を守ります。景色は史実に縛られません（空想でよい）。ただし実在の人物に言動を作らないこと、生きものを
+> 捕まえないこと、桜の森に値をつけないことは変わりません。`bash edomae/tools/check.sh` が通ること。
 
 ## What is where
 
@@ -18,9 +19,13 @@ changes them.
 | `index.html`, `edomae.css` | The page: one card on a fixed page background. Meta CSP only (no inline script). |
 | `js/main.js` | Wiring: world + economy, layers, rotation, captions, URL flags, `window.__edomae`. |
 | `js/layout.js`, `js/clock.js`, `js/looks.js`, `js/news.js` | Pure logic (no DOM, no imports): ring layout, 万世時計 → τ and warm paper, residents' looks and companions, headlines and money. |
-| `js/figure.js`, `js/residents.js`, `js/town.js` | People: one figure, the economy's agents, and the townsfolk with their exchanges, readers, chats. |
+| `js/cast.js`, `js/regalia.js` | The 32 residents told apart. `cast.js` (pure): trait, build, head, size, habit and look by id. `regalia.js`: what each carries or wears, and the signature gesture made when tapped. |
+| `js/figure.js`, `js/residents.js`, `js/town.js` | People: one figure, the economy's agents, and the townsfolk (colours and hats per place: `FOLK`) with their exchanges, readers, chats. |
 | `js/animals.js`, `js/life.js` | Cats, dogs, horses, sparrows, hens, rabbits; the world's creatures, fireflies, petals. |
-| `js/buildings.js`, `js/kit.js`, `js/sitter.js`, `js/sky.js` | Architecture by era family, the drawing kit, people working inside, the sky and the night train. |
+| `js/buildings.js`, `js/kit.js`, `js/sitter.js`, `js/sky.js` | The Edo shops and shared parts, the drawing kit, people working inside, the sky and the night train. |
+| `js/eras.js`, `js/edotoys.js` | The street fronts of the other sixteen places, by family, each with things to touch; the eight things to touch in Edo. |
+| `js/vistas.js`, `js/scenes-old.js`, `js/scenes-new.js`, `js/scenery.js`, `js/drift.js` | The landscape behind each of the sixteen places: parallax layers in haze (`vistas.js` runs them, `scenes-*.js` draw them), trees, hills, towers, and whatever falls, flies or floats. |
+| `js/underworld.js` | The cut-away earth under each street: burrows, tunnels and trains, sleepers. |
 | `js/materials.js` | Pure. What things are made of (いぶし瓦, 漆喰, timber, stone, water …) by day and night, haze by distance, shadows, the graded sky. Shapes take a class `m-<name>`; `edomae.css` fills it from `--m-<name>`. |
 | `js/edoscape.js`, `js/edostreet.js` | The city behind the Edo street (富士, castle, roofs, back streets in parallax, 和火) and the front of it (earth road, quay, canal, boats, willows). |
 | `js/lib/` | Ports of line-art-animation (MIT, `THIRD_PARTY.md`). Same API as the original; keep the headers. |
@@ -36,15 +41,19 @@ changes them.
    (animals by their solver's speed); ink is `currentColor`, paper is `.pp`; no free-running sines on
    figures (keyed poses, springs, pendulums); create nodes once and only update attributes; the scene is a
    card on a fixed page background; interactions are the world reacting, no buttons inside the scene.
-3. **History and the charter** come from `zipangu/AGENTS.md`: no invented speech or deeds for real people;
-   signboards and headlines use only names and lines that exist in the world data or that the economy
-   produced. Creatures are never caught, caged, leashed or harmed; 桜の森 asks no price (no money there).
-   The Edo backdrop follows the record too: the castle has no 天守 (burned 1657, never rebuilt; Early Edo here
-   parts from ours in 1683), fireworks are 和火 (charcoal orange) and only in the 川開き season, kites are paper
-   角凧 and come down in the rain, house marks on the cloths are plain geometry.
+3. **Fancy is welcome; the charter still holds.** The scenery need not follow the historical record: whales in
+   the clouds and a clockwork castle are fine. What stays from `zipangu/AGENTS.md`: no invented speech or deeds
+   for real people (a toy's caption describes the thing, never quotes a person); signboards and headlines use
+   only names and lines that exist in the world data or that the economy produced; creatures are never caught,
+   caged, leashed or harmed; 桜の森 asks no price (no money there). The two Edo places keep their quieter
+   details: no 天守 on the castle, charcoal-orange 和火, kites that come down in the rain.
 4. **No graphics degradation, no binaries.** Do not simplify the drawing to win frames. No images, audio
    or video files; everything is drawn in SVG.
-5. **Performance:** only visible places are updated; no `Array.find` over districts in per-frame code
+5. **Things to touch.** The scene answers a tap by moving, and the caption says one line about it. Make them with
+   `ctx.toy(node, title, line, { fall })` (`v` is 1 at the tap and falls to 0, `n` counts taps) and animate in
+   `ctx.live.anims`, returning early once at rest. Draw a toy after anything that would cover it, and check that a
+   real pointer reaches it. Residents each keep one trait, one gesture and one silhouette of their own.
+6. **Performance:** only visible places are updated; no `Array.find` over districts in per-frame code
    (Maps are built once); path strings rounded with `f()`.
 
 ## Verify

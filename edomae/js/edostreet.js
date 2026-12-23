@@ -4,8 +4,8 @@
 // willows stand on the quay. Everything here is on the ring and turns with the globe.
 
 import { el, f, pt } from './lib/ink.js';
-import { lerp, smooth, clamp, seeded, pendulum } from './lib/motion.js';
-import { SP, P, M, F, B, G, rect, oval, chochin, tileRoof } from './kit.js';
+import { lerp, smooth, seeded, pendulum } from './lib/motion.js';
+import { SP, P, M, F, G, rect, chochin, tileRoof } from './kit.js';
 import { createSitter } from './sitter.js';
 import { shadowAt } from './materials.js';
 

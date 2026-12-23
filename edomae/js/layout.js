@@ -155,3 +155,15 @@ export function standSpot(layout, agentId, districtId) {
     const u = hash01(agentId, districtId, 'spot');
     return d.s + (u - 0.5) * (d.w - 36);
 }
+/** The free place nearest to `s` in front of the district, at least `gap` from everyone in `taken` (or the roomiest there is). */
+export function freeSpot(layout, districtId, s, taken, gap = 30) {
+    const d = layout.byDistrict.get(districtId), lo = d.x0 + 18, hi = d.x1 - 18;
+    const room = x => taken.reduce((m, t) => Math.min(m, Math.abs(arcDelta(t, x, layout.total))), Infinity);
+    let best = s, most = room(s);
+    for (let k = 1; most < gap && k * 6 <= hi - lo; k++) for (const x of [s - k * 6, s + k * 6]) {
+        if (x < lo || x > hi) continue;
+        const r = room(x); if (r > most) { most = r; best = x; }
+        if (r >= gap) return x;
+    }
+    return best;
+}

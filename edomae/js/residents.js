@@ -7,13 +7,13 @@
 // queue; a resident who is behind and off screen finishes its walk at once (an
 // off-screen snap), never by walking faster.
 
-import { place, el, f } from './lib/ink.js';
+import { place, f } from './lib/ink.js';
 import { clamp, ease, smooth } from './lib/motion.js';
 import { createFigure } from './figure.js';
 import { lookOf } from './looks.js';
 import { CAST, castLook } from './cast.js';
 import { REGALIA } from './regalia.js';
-import { familyOf, arcDelta, standSpot, hash01 } from './layout.js';
+import { familyOf, arcDelta, standSpot, freeSpot, hash01 } from './layout.js';
 
 export const FS = 0.5;                     // figure scale: figures ≈ 48 scene units tall
 const LANES = [5, 10, 15];                 // feet this far below the building line
@@ -41,7 +41,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             gest: null, gestT: 0, act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 }, startT: -1, lastStage: a.stage,
             idle: 4 + hash01(def.id, 'idle') * 10, visible: false, shown: null, tip: 0
         };
-        if (a.at && layout.byDistrict.has(a.at)) { r.mode = 'stand'; r.district = a.at; r.s = standSpot(layout, r.id, a.at); }
+        if (a.at && layout.byDistrict.has(a.at)) { r.mode = 'stand'; r.district = a.at; r.s = spotFor(r, a.at); }
         if (cast && cast.partner) {
             // two people under one name: the second keeps a pace behind on their own legs
             const q = cast.partner, l2 = castLook({ ...base, id: q.id, stoop: 0, breath: base.breath + 0.7 }, q);
@@ -85,6 +85,17 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         r.mode = 'walk'; r.purpose = purpose; r.target = target; r.goT = 1;
         const d = arcDelta(r.s, target, L);
         if (Math.abs(d) > 0.01) r.dir = d > 0 ? 1 : -1;
+    }
+
+    // where to stand: one's usual spot, or the nearest one nobody else is standing on or walking to
+    function spotFor(r, districtId) {
+        const taken = [], pair = o => !!(o.cast && o.cast.partner);      // two who travel together need room on either side
+        for (const o of list) {
+            if (o === r || o.district !== districtId) continue;
+            const at = o.mode === 'stand' ? o.s : o.mode === 'walk' && o.purpose !== 'toGate' ? o.target : null;
+            if (at !== null) taken.push(...(pair(o) ? [at - 25, at, at + 25] : [at]));
+        }
+        return freeSpot(layout, districtId, standSpot(layout, r.id, districtId), taken, pair(r) ? 55 : 30);
     }
 
     // what happens when a leg of the journey ends
@@ -138,7 +149,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
     function snapStep(r) {
         if (r.mode === 'walk') { r.s = r.target; finishWalk(r); return true; }
         if (r.mode === 'out') { r.mode = 'gone'; r.fade = 0; return true; }
-        if (r.mode === 'in') { r.fade = 1; startWalk(r, standSpot(layout, r.id, r.district), 'fromGate'); return true; }
+        if (r.mode === 'in') { r.fade = 1; startWalk(r, spotFor(r, r.district), 'fromGate'); return true; }
         return false;
     }
 
@@ -192,7 +203,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
 
             // --- fading through the gate
             if (r.mode === 'out') { r.fadeT += dt; r.fade = 1 - smooth(0, FADE, r.fadeT); if (r.fadeT >= FADE) { r.mode = 'gone'; r.fade = 0; } }
-            else if (r.mode === 'in') { r.fadeT += dt; r.fade = smooth(0, FADE, r.fadeT); if (r.fadeT >= FADE) { r.fade = 1; startWalk(r, standSpot(layout, r.id, r.district), 'fromGate'); } }
+            else if (r.mode === 'in') { r.fadeT += dt; r.fade = smooth(0, FADE, r.fadeT); if (r.fadeT >= FADE) { r.fade = 1; startWalk(r, spotFor(r, r.district), 'fromGate'); } }
             else r.fade = 1;
 
             // --- walking at exactly the gait's speed (feet planted)

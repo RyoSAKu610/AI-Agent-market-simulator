@@ -1,6 +1,6 @@
 // 江戸前 Edomae — the vistas of the later places: 明治, 大正, イーハトーヴ, 昭和, 夢十夜, 令和, 銀河鉄道, 竜宮.
-import { SP, P, M, F, G, rect, oval, el, f, lerp, hills, ridge, peak, wood, conifers, cloud, windows, lattice, viaduct, furrows, grasses, gear, lotus, roof, hall, pagoda, cottage, block } from './scenery.js';
-import { plume, falls, flyer, fall, petal, flake, bubble, glints, motes, wrap } from './drift.js';
+import { SP, P, M, F, G, rect, oval, el, f, lerp, hills, ridge, peak, wood, conifers, cloud, windows, lattice, viaduct, furrows, grasses, lotus, roof, hall, pagoda, cottage, block } from './scenery.js';
+import { plume, flyer, fall, petal, flake, bubble, glints, motes, wrap } from './drift.js';
 import { text } from './kit.js';
 
 const C3 = (...h) => h.map(x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)));

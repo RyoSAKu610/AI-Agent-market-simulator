@@ -9,7 +9,7 @@
 // Every animal lives in the ring frame (the group that turns with the globe): it
 // stands at street position s, `off` units in front of the building line.
 
-import { el, pen, shape, blot, f, pt, PAPER } from './lib/ink.js';
+import { el, pen, f, pt, PAPER } from './lib/ink.js';
 import { spring, clamp, lerp, smooth, ease, minJerk } from './lib/motion.js';
 import { toRGB, rgb, mix } from './lib/daynight.js';
 import { SP, oval } from './kit.js';

@@ -7,7 +7,6 @@
 // y downward. Moving things go through o.anim and are only run while the place is in view.
 
 import { el, f, pt } from './lib/ink.js';
-import { lerp } from './lib/motion.js';
 import { SP, P, M, F, G, rect, oval } from './kit.js';
 
 const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));

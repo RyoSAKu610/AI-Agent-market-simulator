@@ -8,11 +8,12 @@ const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source)
 const load = path => import(moduleUrl(readFileSync(new URL('../../' + path, import.meta.url), 'utf8')));
 const { buildWorld } = await load('zipangu/js/data.js');
 const { clockAt } = await load('zipangu/js/sim.js');
-const { ringLayout, ringOrder, signName, arcDelta, standSpot } = await load('edomae/js/layout.js');
+const { ringLayout, ringOrder, signName, arcDelta, standSpot, freeSpot } = await load('edomae/js/layout.js');
 const { tauOf, tOfTau, warm, legible, contrast } = await load('edomae/js/clock.js');
 const { palette } = await load('edomae/js/lib/daynight.js');
 const { gait } = await load('edomae/js/lib/gait.js');
 const { lookOf, lookKey, companionOf } = await load('edomae/js/looks.js');
+const { CAST, castLook } = await load('edomae/js/cast.js');
 const news = await load('edomae/js/news.js');
 const { frameFor, TALLEST } = await load('edomae/js/frame.js');
 const WM = await load('edomae/js/watermath.js');
@@ -54,6 +55,9 @@ for (const d of W.districts) {
     assert.ok(name && String(d.name_ja).replace(/（[^）]*）/g, '').includes(name), `signboard of ${d.id} uses its own name`);
 }
 assert.equal(arcDelta(10, L.total - 10, L.total), -20, 'arcDelta wraps');
+for (const p of L.places) for (const d of p.districts) {        // people who gather in one street stand side by side
+    const taken = []; for (let i = 0; i < 3; i++) { const s = freeSpot(L, d.id, d.s + i, taken); assert.ok(s >= d.x0 && s <= d.x1, `${d.id}: a spot in front of the building`); taken.forEach(t => assert.ok(Math.abs(t - s) >= 20, `${d.id}: nobody stands on anybody`)); taken.push(s); }
+}
 for (const a of W.agents) { const s = standSpot(L, a.id, a.home), d = L.byDistrict.get(a.home); assert.ok(s >= d.x0 && s <= d.x1, `${a.id} stands in front of home`); }
 
 // ---------------------------------------------------------------- tauOf: the 万世時計 → line-art day
@@ -132,6 +136,24 @@ const looks = W.agents.map(a => {
 const keys = new Set(looks.map(lookKey));
 assert.ok(keys.size >= W.agents.length - 1, `residents are told apart (${keys.size} distinct of ${W.agents.length})`);
 assert.ok(new Set(looks.map(l => l.garment)).size >= 4 && new Set(looks.map(l => l.hat)).size >= 6 && new Set(looks.map(l => l.prop)).size >= 8, 'variety in garments, hats and props');
+
+// ---------------------------------------------------------------- the cast: every resident has a character of their own
+const src = f => readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+const ids = W.agents.map(a => a.id);
+assert.deepEqual(new Set(Object.keys(CAST)), new Set(ids), 'the cast is exactly the residents');
+assert.equal(new Set(ids.map(id => CAST[id].trait)).size, ids.length, 'no two residents share a trait');
+const drawn = W.agents.map((a, i) => { const l = castLook(looks[i], CAST[a.id]); assert.ok(l.build > 0.6 && l.build < 1.6 && l.scale > 0.6 && l.scale < 1.5, `${a.id}: a body that can walk (${l.build}, ${l.scale})`); assert.ok(l.gaitKind, `${a.id}: a gait`); return l; });
+assert.equal(new Set(drawn.map(l => [lookKey(l), l.build, l.head, l.scale].join('|'))).size, ids.length, 'no two residents are drawn alike');
+const regalia = src('regalia.js');
+for (const id of ids) assert.ok(new RegExp(`^    ${id}: ?\\{`, 'm').test(regalia), `${id}: a gesture and something of their own (regalia.js)`);
+
+// ---------------------------------------------------------------- every place has an underground, every Edo shop a toy
+const families = new Set(L.places.map(p => p.family)), under = src('underworld.js'), town = src('town.js'), etoys = src('edotoys.js');
+for (const fam of families) {
+    assert.ok(new RegExp(`^    ${fam}: `, 'm').test(town), `${fam}: the townsfolk have colours and hats`);
+    if (fam !== 'edo') assert.ok(new RegExp(`^    ${fam}[(:]`, 'm').test(under), `${fam}: an underground`);
+}
+for (const p of L.places.filter(p => p.family === 'edo')) for (const d of p.districts) assert.ok(new RegExp(`^    ${d.id}\\(`, 'm').test(etoys), `${d.id}: something to touch`);
 
 // ---------------------------------------------------------------- warm paper keeps its contrast
 for (const tau of [0.3, 0.5, 0.72, 0.8, 0.95, 0.24]) {

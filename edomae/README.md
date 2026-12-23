@@ -3,7 +3,14 @@
 ## 日本語
 
 万華京ジパングの世界を、横から見た線画の地球として描く別プロジェクトです。地球をドラッグで回すと、
-十の時代と八つの異界が地平線の向こうから現れます。いちばん手厚く描いたのは江戸の二つの時片です。
+十の時代と八つの異界が地平線の向こうから現れます。景色は史実に縛られません。雲くじらが泳ぎ、天守はぜんまいで回ります。
+
+- **十八の時片** — どの時片にも、霞の奥まで重なる遠景、素材ごとに塗り分けた町並み、地面の下の世界（冬眠中のクマ、
+  歯車のほら穴、地下鉄、金脈の龍）があります。地球を回すと奥ほどゆっくり動き、夜は窓と看板とオーロラが灯ります。
+- **さわって遊ぶ** — 130種をこえる仕掛けが町じゅうに隠れています。ふれると景色のほうが動きます。茶運び人形が歩き、
+  折り鶴が飛び立ち、襖が開き、噴き出し花火が上がり、くじらが潮を吹きます。くり返すと言葉が変わるものもあります。
+- **三十二人の住人** — 体つき、持ちもの、歩きかた、癖がひとりずつ違います。ふれると自分だけの身ぶりをして、
+  もう一度ふれると返事、ねがい、いまの気分を順に話します。町の人の服と帽子も土地ごとに違い、月では兎の耳、竜宮では貝です。
 
 - **同じ世界・同じ暮らし** — 世界データと自律経済は `zipangu/` のものを読むだけ（書き換えず、保存もしません）。
   住人は商い、考え、旅に出るときは時層鳥居まで歩いてくぐり、着いた先の鳥居から歩いて出てきます。
@@ -25,14 +32,23 @@
 `?speed=N`（経済の速さ）、`?at=<placeId>`（その時片から始める）、
 `?rain=1|0`（雨を固定）、`?hanabi=1`（季節外れでも花火を上げる）。
 
-**つぎに**：薄い時片（月の都・イーハトーヴ・昭和・夢十夜回廊・縄文）の暮らしをもっと描く／住人の連れの鳥と蝶を描く／
-雨と雪／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
+**つぎに**：住人どうしの掛け合い／季節ごとの景色／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
 
 ## English
 
 A separate spin-off that draws the world of Kaleidoscope Zipangu as a line-art globe seen from the side.
-Drag to turn it and the ten eras and eight realms come over the horizon; the two Edo places are drawn
-richest.
+Drag to turn it and the ten eras and eight realms come over the horizon. The scenery is not bound by the
+historical record: a whale swims in the clouds, and a castle turns by clockwork.
+
+- **Eighteen time-slices.** Each has a landscape layered back into haze, a street painted in its own materials, and a
+  world under the ground (a sleeping bear, a cave of gears, a subway, a dragon in the gold vein). The further layers
+  turn more slowly; at night windows, signs and an aurora light up.
+- **Things to touch.** More than 130 of them hide about the town, and a tap makes the scene itself move: the
+  tea-carrying doll sets off, folded cranes fly, painted doors slide open, a fountain of sparks goes up. Some say
+  something new each time.
+- **Thirty-two residents, told apart.** Build, burden, gait and habit differ for each. A tap brings out a gesture
+  nobody else has; tapping again gives an answer, a wish, and the mood they are in. The townsfolk's clothes and hats
+  differ by place too, with rabbit ears on the Moon and shells at the Dragon Palace.
 
 - **Same world, same life.** It only reads `zipangu/`'s world data and autonomous economy (it never writes
   to them or saves anything). Residents trade and think, and travel by walking to their place's time-gate
@@ -56,8 +72,7 @@ richest.
 Run it: serve the repository root (`python3 -m http.server`) and open `/edomae/`. Flags: `?debug`,
 `?tau=0.5`, `?speed=N`, `?at=<placeId>`, `?rain=1|0`, `?hanabi=1` (fireworks out of season). Checks: `bash edomae/tools/check.sh`.
 
-**Next:** more everyday life in the thinner places (the Moon, Ihatov, Shōwa, the Ten Nights, Jōmon);
-draw the residents' bird and butterfly companions; rain and snow; confirm 60 fps on a GPU-backed device
+**Next:** residents who play off one another; seasons in the landscape; confirm 60 fps on a GPU-backed device
 and find a lighter way to do the ink wobble.
 
 Module contracts: [`js/INTERFACES.md`](js/INTERFACES.md). Third-party code: [`THIRD_PARTY.md`](THIRD_PARTY.md).

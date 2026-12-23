@@ -13,7 +13,7 @@
 
 import { loadWorld } from '../../zipangu/js/data.js';
 import { createEconomy } from '../../zipangu/js/sim.js';
-import { el, inkDefs, f, pt, PAPER } from './lib/ink.js';
+import { el, inkDefs, f, pt } from './lib/ink.js';
 import { palette, applyPalette, rgb, nightTint, mix, toRGB } from './lib/daynight.js';
 const WIN_A = toRGB('#ffd58a'), WIN_B = toRGB('#f0a24e');
 import { pointerWind, clamp, lerp, smooth, seeded } from './lib/motion.js';
@@ -335,7 +335,7 @@ function showResident(r) {
     selected = r;
     const a = r.a, d = W.byId.district.get(a.at || r.district || a.home);
     const pl = d ? W.byId.place.get(d.home) : null;
-    const where = a.at ? `${districtShortJa(d)}・${placeShortJa(pl)}` : a.target ? `${districtShortJa(W.byId.district.get(a.target))}へ移動中` : '';
+    const where = a.at ? `${districtShortJa(d)}・${placeShortJa(pl)}` : '';     // on the road the activity already says where to
     // who they are, then what they are doing; each further tap turns to something else about them
     const who = CHARACTER_PROFILES[r.id], n = tapsOn.get(r.id) || 0, name = r.def.name || r.def.name_ja;
     const says = who ? [who.gesture, `「${who.answer}」`, `ねがい：${who.wish}`, `いまの気分：${who.mood}`] : [];

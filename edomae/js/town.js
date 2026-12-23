@@ -10,15 +10,14 @@
 //
 // Everything is in the ring frame: street position s, `off` in front of the building line.
 
-import { el, place, f, pt, PAPER } from './lib/ink.js';
-import { clamp, lerp, ease, smooth, seeded } from './lib/motion.js';
-import { toRGB, rgb, mix } from './lib/daynight.js';
+import { el, place, f, pt } from './lib/ink.js';
+import { clamp, lerp, ease, seeded } from './lib/motion.js';
 import { createFigure } from './figure.js';
-import { lookOf, companionOf } from './looks.js';
+import { lookOf } from './looks.js';
 import { arcDelta, hash01 } from './layout.js';
 import { moneyOf, goodsOf, amountText, currencyFor, sheetOf, ambientDelay } from './news.js';
 import { createDog, createCat, createFlock, createBeast, createRabbit } from './animals.js';
-import { SP, oval, bench as drawBench, smoke, noren as drawNoren, chochin, text as drawText, C, S as shapeP, P as penP, rect, hisashi } from './kit.js';
+import { SP, oval, bench as drawBench, smoke, noren as drawNoren, chochin, C, S as shapeP, P as penP, hisashi } from './kit.js';
 import { createSitter } from './sitter.js';
 import { createSurface } from './water.js';
 import { createBirdCompanion, createButterflyCompanion } from './companions.js';

@@ -1,6 +1,6 @@
 // 江戸前 Edomae — the vistas of the older places: 縄文, 平安, 平泉, 戦国, 天守, 月の都, 遠野, 桜の森.
 // Not a record of how anywhere looked: each is that place as its own people might boast of it.
-import { SP, P, M, F, G, rect, oval, el, f, lerp, hills, ridge, peak, wood, conifers, cloud, windows, furrows, grasses, gear, lotus, roof, hall, pagoda, keep, cottage } from './scenery.js';
+import { SP, P, M, F, G, rect, oval, el, f, lerp, hills, ridge, peak, wood, conifers, cloud, windows, furrows, grasses, gear, lotus, roof, hall, pagoda, keep } from './scenery.js';
 import { plume, falls, flyer, fall, petal, fan, glints, motes, wrap } from './drift.js';
 
 const C3 = (...h) => h.map(x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)));
