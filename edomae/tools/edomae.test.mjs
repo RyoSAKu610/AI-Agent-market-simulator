@@ -18,6 +18,8 @@ const news = await load('edomae/js/news.js');
 const { frameFor, TALLEST } = await load('edomae/js/frame.js');
 const WM = await load('edomae/js/watermath.js');
 const MAT = await load('edomae/js/materials.js');
+const TK = await load('edomae/js/talk.js');
+const BT = await load('edomae/js/banter.js');
 
 const read = stem => JSON.parse(readFileSync(new URL('../../zipangu/world/' + stem + '.json', import.meta.url), 'utf8'));
 const W = buildWorld(Object.fromEntries(['world', 'eras', 'realms', 'districts', 'creatures', 'goods', 'currencies', 'agents', 'events', 'library'].map(k => [k, read(k)])));
@@ -297,6 +299,55 @@ assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is determinist
     assert.ok(maxR > 0.3, 'it does rain over two seasons');
     const w = []; for (let T = 0; T < 24; T += 0.01) w.push(WM.wetness(T, sekkiOf, 1));
     assert.ok(w.every(v => v >= 0 && v <= 1) && w.some(v => v > 0.2), 'the street gets wet and dries');
+}
+
+// ---------------------------------------------------------------- the residents talking to one another
+{
+    const ids = W.agents.map(a => a.id), rel = BT.relationsOf(W.agents), len = s => [...s].length;
+    // the pairs the world relates have an exchange of their own, once. Upstream may relate a new pair at any time: until
+    // somebody writes for them they make small talk, so a few missing is a note here and not a failure
+    const written = Object.keys(TK.TALKS).map(k => BT.pairKey(...k.split(' ')));
+    assert.equal(new Set(written).size, written.length, 'no pair written twice');
+    for (const k of written) assert.ok(k.split(' ').every(id => ids.includes(id)), `${k}: both live here`);
+    const unwritten = [...rel.keys()].filter(k => !written.includes(k));
+    if (unwritten.length) console.log(`edomae: related pairs with no exchange yet in js/talk.js: ${unwritten.join(', ')}`);
+    assert.ok(unwritten.length <= rel.size * 0.05, 'nearly every related pair has an exchange');
+    for (const table of [TK.SMALL, TK.TOKEN]) assert.deepEqual(Object.keys(table).sort(), [...ids].sort(), 'everybody has small talk and a thing of their own');
+    for (const [id, v] of Object.entries(TK.VOICE)) assert.ok(ids.includes(id) && BT.balloon(v, 40, 60, 3).d.length > 40, `${id}: ${v}`);
+    assert.equal(new Set(Object.values(TK.TOKEN).map(t => t.d + t.l)).size, ids.length, 'no two throw the same thing');
+    // every line can be said: a mood, words, and columns that join back into the words
+    const NO_HEAD = /^[、。！？…」）ーっゃゅょッャュョ]/, lines = [...Object.values(TK.TALKS).flat(), ...Object.values(TK.SMALL).flatMap(o => Object.values(o))];
+    for (const line of lines) for (const p of BT.parseLine(line)) {
+        assert.ok(BT.MOODS.includes(p.mood) && BT.EMOTE[p.mood], `mood of ${line}`);
+        assert.ok(len(p.text) >= 1 && len(p.text) <= 30, `${line}: short enough to read`);
+        const cols = BT.columnsOf(p.text);
+        assert.equal(cols.join(''), p.text, 'nothing lost in the setting');
+        assert.ok(cols.length <= 6 && cols.every(c => len(c) >= 1 && len(c) <= 12), `${cols.join('|')}`);
+        assert.ok(!cols.slice(1).some(c => NO_HEAD.test(c)), `no column starts with a closing mark: ${cols.join('|')}`);
+    }
+    // two speak in every exchange
+    for (const [k, t] of Object.entries(TK.TALKS)) { const s = BT.scriptFor(TK, ...k.split(' '), { seen: 0 }); assert.ok(s.own && s.beats.length >= t.length && new Set(s.beats.map(b => b.who)).size === 2, k); }
+    // the second time they meet, and strangers, make small talk that suits the hour and the rain
+    const [k0] = rel.keys(), [p, q] = k0.split(' ');
+    assert.equal(BT.scriptFor(TK, p, q, { seen: 1 }).own, false);
+    const rainy = BT.scriptFor(TK, p, q, { seen: 1, rain: true }), dry = BT.scriptFor(TK, p, q, { seen: 1 });
+    assert.notEqual(rainy.beats[0].text, dry.beats[0].text, 'rain is worth a remark');
+    // poses are finite at any moment, and each way of standing to one another has its parting
+    for (const [code, pose] of Object.entries(BT.EMOTE)) for (let T = 0; T < 6; T += 0.1) for (const v of Object.values(pose(T)).flat()) assert.ok(v === null || Number.isFinite(v), `${code} at ${T}`);
+    for (const tone of new Set([...rel.values()].map(r => r.tone))) { assert.ok(BT.partingOf(tone)); for (const m of BT.MOODS) assert.ok(BT.EMOTE[BT.reactTo(m, tone)], `${m}/${tone}`); }
+    for (const style of ['round', 'burst', 'rope', 'paper', 'machine', 'cloud', 'wave', 'wisp']) for (const [w, h] of [[20, 30], [60, 110]]) {
+        const b = BT.balloon(style, w, h, 5);
+        assert.ok(!/NaN|undefined/.test(b.d + b.over), style);
+        assert.ok(BT.footOf(style, w, h, 0) > 0 && BT.footOf(style, w, h, w / 2 - 8) <= h / 2, 'the tail joins the outline');
+    }
+    // who stops for whom: near enough on foot, in the same place and in view, not the same two again at once
+    const who = (id, s, x, v = 15, place = 'a') => ({ id, s, x, v, place }), dist = (x, y) => y - x, opts = { rel, seen: new Map(), wanted: new Map(), t: 100, edge: 150, dist };
+    assert.deepEqual(BT.pickPair([who(p, 0, 0), who(q, 60, 60)], opts).map(o => o.id), [p, q]);
+    assert.equal(BT.pickPair([who(p, 0, 0), who(q, 60, 60, 15, 'b')], opts), null, 'another place');
+    assert.equal(BT.pickPair([who(p, 0, 0), who(q, 600, 600)], opts), null, 'too far to walk');
+    assert.equal(BT.pickPair([who(p, 0, 400), who(q, 60, 460)], opts), null, 'out of view');
+    assert.equal(BT.pickPair([who(p, 0, 0), who(q, 60, 60)], { ...opts, seen: new Map([[k0, { t: 80, n: 1 }]]) }), null, 'they have only just spoken');
+    assert.ok(Math.abs(BT.meetAt(0, 90, 10, 20) - 30) < 1e-9, 'the slower one walks less');
 }
 
 // ---------------------------------------------------------------- legible through both ink flips (every 0.002 of a day)

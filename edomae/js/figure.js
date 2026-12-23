@@ -220,6 +220,7 @@ export function createFigure(parent, glowParent, look, { regalia = null } = {}) 
         const bow = ease(act.bow || 0), reach = ease(act.reach || 0), chin = ease(act.chin || 0), start = act.start || 0;
         const sig = act.sig || 0, pose = sig > 0.001 && sign ? sign(act.sigT || 0, t) : null;
         const read = ease(act.read || 0), show = ease(act.show || 0), call = ease(act.call || 0), talk = act.talk || 0, umbrella = ease(act.umb || 0);
+        const em = act.em && act.em.on ? act.em : null, emK = 1 - sig;       // acting in a conversation (js/duet.js); the signature gesture comes first
         const p = walkG.pose(phase, go);
         const b = p.bob, hy = p.hip[1];
         const iF = p.front, iR = 1 - iF;
@@ -266,11 +267,12 @@ export function createFigure(parent, glowParent, look, { regalia = null } = {}) 
         // --- upper body rides on the hip; bows from the waist; a start lifts it
         const breathe = breath(t) * (1 - go * 0.7);
         upDY = hy - UP_HIP - breathe * 0.5 - start * 1.4;
-        upRot = bow * 30 + 1.4 * go + look.stoop * 7 + (pose && pose.lean ? pose.lean * sig : 0);
+        upRot = bow * 30 + 1.4 * go + look.stoop * 7 + (pose && pose.lean ? pose.lean * sig : 0) + (em ? em.lean * emK : 0);
         const upTr = `translate(0 ${f(upDY)}) rotate(${f(upRot)} ${WAIST[0]} ${WAIST[1]})`;
         up.setAttribute('transform', upTr);
         if (slotBack) slotBack.setAttribute('transform', upTr);
-        if (pose && (pose.hop || pose.rock)) { stance((pose.hop || 0) * sig, (pose.rock || 0) * sig); moved = true; } else if (moved) { stance(0, 0); moved = false; }
+        const hop = (pose && pose.hop || 0) * sig + (em ? em.hop : 0), rock = (pose && pose.rock || 0) * sig;
+        if (Math.abs(hop) > 0.01 || rock) { stance(hop, rock); moved = true; } else if (moved) { stance(0, 0); moved = false; }
         const gone = pose && pose.fade ? pose.fade * sig : 0;
         if (gone > 0 || ghost > 0.004) { ghost += (gone - ghost) * Math.min(1, dt * 9); body.setAttribute('opacity', f(1 - ghost * 0.93)); }
 
@@ -317,6 +319,10 @@ export function createFigure(parent, glowParent, look, { regalia = null } = {}) 
         if (umbrella > 0.001 && look.prop !== 'tray' && look.prop !== 'carry') {
             const [e2, h2] = ik(SH_NEAR, [47.4, 50], ARM[0], ARM[1], [0.4, 1]);
             ne = L2(ne, e2, umbrella); nh = L2(nh, h2, umbrella);
+        }
+        if (em) {
+            if (em.wn > 0.01 && !holdsFront && look.prop !== 'carry' && umbrella < 0.5) { const [e2, h2] = ik(SH_NEAR, em.near, ARM[0], ARM[1], em.nearPref); ne = L2(ne, e2, em.wn * emK); nh = L2(nh, h2, em.wn * emK); }
+            if (em.wf > 0.01 && !holdsFront) { const [e3, h3] = ik(SH_FAR, em.far, ARM[0], ARM[1], em.farPref); fe = L2(fe, e3, em.wf * emK); fh = L2(fh, h3, em.wf * emK); }
         }
         if (pose) {
             // the signature gesture: hands go where it asks, as far as the arms reach

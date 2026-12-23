@@ -26,7 +26,12 @@ export function el(tag, attrs = {}, parent) {
     if (parent) parent.appendChild(n);
     return n;
 }
-export const f = n => n.toFixed(2);
+// Two decimals, as toFixed(2) without the trailing zeros. This runs thousands of times a frame, so the decimals come from a table.
+const DEC = Array.from({ length: 100 }, (_, i) => (i ? (i / 100).toFixed(2).slice(1).replace(/0$/, '') : ''));
+export const f = n => {
+    const v = Math.round(n * 100), a = v < 0 ? -v : v, i = Math.floor(a / 100);
+    return a < 1e9 ? (v < 0 ? '-' : '') + i + DEC[a - i * 100] : n.toFixed(2);
+};
 export const pt = p => `${f(p[0])} ${f(p[1])}`;
 
 /** Open pen stroke. */

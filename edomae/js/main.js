@@ -35,6 +35,7 @@ import { createEdoStreet } from './edostreet.js';
 import { materialsAt, writeMaterials, skyGrade, shadowAt } from './materials.js';
 import { createLife } from './life.js';
 import { createResidents } from './residents.js';
+import { createDuets } from './duet.js';
 
 const q = new URLSearchParams(location.search);
 const DEBUG = q.has('debug');
@@ -88,6 +89,8 @@ const glowWorld = el('g', {}, glowL);
 const sky = createSky(skyL, el('g', {}, skyL), defs);
 const edoscape = createEdoscape(skyL, el('g', {}, glowL), defs, layout, { hanabi: HANABI });
 const vistas = createVistas(skyL, el('g', {}, glowL), layout, { onToy: t => showToy(t) });
+// what the residents say sits over the lamplight and outside the ink wobble, so that it reads at night
+const wordsWorld = el('g', {}, svg), wordsRing = el('g', {}, wordsWorld);
 // rain: fine slanted strokes over everything (not ink-wobbled), pooled
 const rainL = el('g', { class: 'rain', style: 'pointer-events:none' }, svg);
 // all the drops are one path: one attribute write per frame, however hard it rains
@@ -212,7 +215,7 @@ const town = createTown({
 let selected = null;
 const residents = createResidents({
     layer: walkersL, glowLayer: walkerGlowL, layout, W, eco, toriiOf: id => toriiByPlace.get(id),
-    onTap: r => { tapsOn.set(r.id, selected === r ? (tapsOn.get(r.id) || 0) + 1 : 0); residents.greet(r); showResident(r); },
+    onTap: r => tapResident(r),
     onTrade: (r, m) => town.residentTrade(r, m, W.byId.good.get(m.good)),
     weather: town.weather,
     onStep: (r, pose) => town.footfall(r, pose, (layout.byDistrict.get(r.district) || {}).place)
@@ -226,6 +229,27 @@ for (const r of residents.list) {
 eco.on('depart', m => residents.depart(m));
 eco.on('arrive', m => residents.arrive(m));
 eco.on('trade', m => residents.trade(m));
+
+// ------------------------------------------------------------------ two of them talking
+const duets = createDuets({
+    layer: wordsRing, layout, residents, town, W,
+    onChange: s => { if (talkShown === s) showTalk(s); },
+    onTap: s => showTalk(s)
+});
+eco.on('encounter', m => duets.met(m));
+let talkShown = null, talkFor = null;
+function tapResident(r) {
+    const s = r.scene, before = selected;
+    if (s && talkShown !== s) { showTalk(s, r); return; }                            // they are talking: what about?
+    tapsOn.set(r.id, before === r ? (tapsOn.get(r.id) || 0) + 1 : 0);
+    if (!s && before && before !== r) {
+        // one, then another: the two walk over and talk
+        if (reduce) { showWords(before, r); return; }
+        if (duets.meet(before, r)) { showTalk(duets.scene, r); return; }
+    }
+    if (!s) residents.greet(r);
+    showResident(r);
+}
 // tapping water drops a pebble: it splashes where you touched it
 for (const pl of places) for (const sf of pl.live.surfaces) sf.hit.addEventListener('pointerup', e => {
     if (e.__dragged) return;
@@ -271,6 +295,7 @@ function resize() {
     svg.setAttribute('viewBox', `0 0 ${f(VW)} ${f(VH)}`);
     worldG.setAttribute('transform', `translate(${f(VW / 2)} ${f(GY + R)})`);
     glowWorld.setAttribute('transform', `translate(${f(VW / 2)} ${f(GY + R)})`);
+    wordsWorld.setAttribute('transform', `translate(${f(VW / 2)} ${f(GY + R)})`);
     // the wobble only where there is ink to wobble: from above the tallest roofs down (not the empty sky)
     const fy0 = Math.max(0, GY - 330), fy1 = VH;
     for (const [k, v] of [['x', 0], ['y', fy0], ['width', VW], ['height', fy1 - fy0]]) filterEl.setAttribute(k, f(v));
@@ -339,7 +364,26 @@ function showResident(r) {
     // who they are, then what they are doing; each further tap turns to something else about them
     const who = CHARACTER_PROFILES[r.id], n = tapsOn.get(r.id) || 0, name = r.def.name || r.def.name_ja;
     const says = who ? [who.gesture, `「${who.answer}」`, `ねがい：${who.wish}`, `いまの気分：${who.mood}`] : [];
-    fillCaption(name, says.length ? says[n % says.length] : a.activity || '', [a.activity, where].filter(Boolean).join('　'), `../zipangu/#/agent/${r.id}`, '住人のページへ →', r.cast ? r.cast.trait : '');
+    const mate = r.scene ? null : duets.mateOf(r);
+    fillCaption(name, says.length ? says[n % says.length] : a.activity || '', [[a.activity, where].filter(Boolean).join('　'), mate && `つづけて${plainName(mate)}をタップすると、ふたりで話しだす`].filter(Boolean).join('\n'), `../zipangu/#/agent/${r.id}`, '住人のページへ →', r.cast ? r.cast.trait : '');
+}
+// a conversation: who they are to each other, and what was just said
+const plainName = r => (r.def.name || r.def.name_ja).replace(/（[^）]*）/g, '');
+// two who go under one name still speak one at a time
+const speakerName = (r, second) => (r.partner ? plainName(r).split('・')[second ? 1 : 0] : plainName(r));
+const tieHead = t => t.type.split('（')[0];
+function showTalk(s, r = talkFor || s.a) {
+    const at = placeShortJa((layout.byPlace.get(s.place) || {}).place), ties = s.tie ? s.tie.ties : [], full = ties.find(t => t.type.includes('（')) || ties[0];
+    const line = s.beat ? `${speakerName(s.speaker, s.beat.second)}「${s.beat.text}」`
+        : s.phase === 'walk' ? '歩み寄っていく' : s.phase === 'greet' ? '顔を見合わせる'
+            : full ? `${plainName(residents.byId.get(full.from))}から見ると、${full.type}` : 'はじめて言葉を交わしたふたり';
+    fillCaption(`${plainName(s.a)} × ${plainName(s.b)}`, line, `${at}　きいた掛け合い ${duets.heard.size}`, `../zipangu/#/agent/${r.id}`, `${plainName(r)}のページへ →`,
+        ties.length ? [...new Set(ties.map(tieHead))].join('／') : 'はじめまして');
+    talkShown = s; talkFor = r; selected = r;
+}
+function showWords(a, b) {
+    fillCaption(`${plainName(a)} × ${plainName(b)}`, duets.read(a, b).map(l => `${speakerName(residents.byId.get(l.who), l.second)}「${l.text}」`).join('\n'), '', `../zipangu/#/agent/${b.id}`, `${plainName(b)}のページへ →`);
+    selected = b;
 }
 function showReader(p) {
     selected = null;
@@ -362,6 +406,7 @@ function showCreature(c) {
 }
 function fillCaption(title, line, where, href, label, trait = '') {
     const cap = hud.cap;
+    talkShown = talkFor = null;
     cap.querySelector('b').textContent = title;
     cap.querySelector('.cap-trait').textContent = trait;
     cap.querySelector('.cap-line').textContent = line;
@@ -369,7 +414,7 @@ function fillCaption(title, line, where, href, label, trait = '') {
     const a = cap.querySelector('a'); if (href) { a.href = href; a.textContent = label; a.hidden = false; } else a.hidden = true;
     cap.hidden = false;
 }
-function hideCaption() { hud.cap.hidden = true; selected = null; }
+function hideCaption() { hud.cap.hidden = true; selected = null; talkShown = null; talkFor = null; }
 hud.cap.querySelector('button').addEventListener('click', hideCaption);
 
 let hintOn = true;
@@ -473,6 +518,7 @@ function frame(t, dt, stepSim = true) {
     const deg = -(view / R) * 57.29578;
     ringG.setAttribute('transform', `rotate(${f(deg)})`);
     glowRing.setAttribute('transform', `rotate(${f(deg)})`);
+    wordsRing.setAttribute('transform', `rotate(${f(deg)})`);
     // weather from the world's calendar (or the ?rain flag)
     const T0 = eco.time, sk0 = eco.clock.sekkiIndex, d0 = Math.floor(T0);
     const sekkiOf = d => ((sk0 + (d - d0)) % 24 + 24) % 24;
@@ -498,6 +544,7 @@ function frame(t, dt, stepSim = true) {
         if (dm < bestD) { bestD = dm; best = pl; }
     }
     residents.update(t, dt, P, wind.value, { s: view, half });
+    duets.update(t, dt, P, { s: view, vw: VW, ppu });
     town.update(t, dt, P, wind.value, { s: view, half }, visiblePlaces, placeId => {
         const out = [];
         for (const r of residents.list) if (r.visible && r.go > 0.3 && (layout.byDistrict.get(r.district) || {}).place === placeId) out.push(r.s);
@@ -524,7 +571,7 @@ function render() { if (reduce || DEBUG) frame(T, 0, false); }
 
 const api = {
     town, feed,
-    W, eco, layout, residents, places, sky,
+    W, eco, layout, residents, duets, places, sky,
     get view() { return view; }, set view(v) { view = v; render(); },
     get tau() { return tau; },
     get fps() { return fps.value; },

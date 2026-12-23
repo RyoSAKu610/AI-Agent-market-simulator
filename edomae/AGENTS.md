@@ -21,6 +21,7 @@ changes them.
 | `js/layout.js`, `js/clock.js`, `js/looks.js`, `js/news.js` | Pure logic (no DOM, no imports): ring layout, 万世時計 → τ and warm paper, residents' looks and companions, headlines and money. |
 | `js/cast.js`, `js/regalia.js` | The 32 residents told apart. `cast.js` (pure): trait, build, head, size, habit and look by id. `regalia.js`: what each carries or wears, and the signature gesture made when tapped. |
 | `js/figure.js`, `js/residents.js`, `js/town.js` | People: one figure, the economy's agents, and the townsfolk (colours and hats per place: `FOLK`) with their exchanges, readers, chats. |
+| `js/talk.js`, `js/banter.js`, `js/duet.js` | The residents talking to one another. `talk.js` (pure data): an exchange for every pair the world relates, small talk for the rest, each one's balloon and the thing they throw across. `banter.js` (pure): who meets whom, moods and poses, vertical columns, balloon outlines. `duet.js`: the scene on the street. |
 | `js/animals.js`, `js/life.js` | Cats, dogs, horses, sparrows, hens, rabbits; the world's creatures, fireflies, petals. |
 | `js/buildings.js`, `js/kit.js`, `js/sitter.js`, `js/sky.js` | The Edo shops and shared parts, the drawing kit, people working inside, the sky and the night train. |
 | `js/eras.js`, `js/edotoys.js` | The street fronts of the other sixteen places, by family, each with things to touch; the eight things to touch in Edo. |
@@ -53,7 +54,11 @@ changes them.
    `ctx.toy(node, title, line, { fall })` (`v` is 1 at the tap and falls to 0, `n` counts taps) and animate in
    `ctx.live.anims`, returning early once at rest. Draw a toy after anything that would cover it, and check that a
    real pointer reaches it. Residents each keep one trait, one gesture and one silhouette of their own.
-6. **Performance:** only visible places are updated; no `Array.find` over districts in per-frame code
+6. **Talk is 【創作】, and only between the 32.** The words in `talk.js` are authored for fictional residents; never write
+   any for a real person. `edomae.test.mjs` names the related pairs in
+   `zipangu/world/agents.json` that have no exchange yet (write one; until then they make small talk), and asks for a mood sign on every line, and lines of at
+   most 30 characters. A conversation never changes the economy: departures and trades wait until it ends.
+7. **Performance:** only visible places are updated; no `Array.find` over districts in per-frame code
    (Maps are built once); path strings rounded with `f()`.
 
 ## Verify

@@ -11,6 +11,10 @@
   折り鶴が飛び立ち、襖が開き、噴き出し花火が上がり、くじらが潮を吹きます。くり返すと言葉が変わるものもあります。
 - **三十二人の住人** — 体つき、持ちもの、歩きかた、癖がひとりずつ違います。ふれると自分だけの身ぶりをして、
   もう一度ふれると返事、ねがい、いまの気分を順に話します。町の人の服と帽子も土地ごとに違い、月では兎の耳、竜宮では貝です。
+- **住人どうしの掛け合い** — 道で行きあうと歩み寄り、縦書きの吹き出しで話しだします。縁のある163組それぞれに、ふたりだけの
+  やりとりがあります。旧友は手締め、商売敵はそっぽ、師弟は礼と、別れかたも間柄しだい。話すたびに自分の持ちものが
+  相手へ飛び、町の人が足を止めて笑います。ひとりにふれ、続けて近くのひとりにふれると、ふたりを引き合わせられます。
+  せりふはすべて架空の住人のための創作です。
 
 - **同じ世界・同じ暮らし** — 世界データと自律経済は `zipangu/` のものを読むだけ（書き換えず、保存もしません）。
   住人は商い、考え、旅に出るときは時層鳥居まで歩いてくぐり、着いた先の鳥居から歩いて出てきます。
@@ -32,7 +36,7 @@
 `?speed=N`（経済の速さ）、`?at=<placeId>`（その時片から始める）、
 `?rain=1|0`（雨を固定）、`?hanabi=1`（季節外れでも花火を上げる）。
 
-**つぎに**：住人どうしの掛け合い／季節ごとの景色／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
+**つぎに**：季節ごとの景色／GPU のある実機で 60fps を確かめ、インクの揺らぎフィルタを軽くする方法を探す。
 
 ## English
 
@@ -49,6 +53,11 @@ historical record: a whale swims in the clouds, and a castle turns by clockwork.
 - **Thirty-two residents, told apart.** Build, burden, gait and habit differ for each. A tap brings out a gesture
   nobody else has; tapping again gives an answer, a wish, and the mood they are in. The townsfolk's clothes and hats
   differ by place too, with rabbit ears on the Moon and shells at the Dragon Palace.
+- **Residents who play off one another.** When two pass in the street they walk up to each other and talk, in balloons
+  set in vertical columns. Each of the 163 pairs the world relates has an exchange of its own, and they part the way they
+  stand: old friends clap hands together, rivals turn their backs, master and pupil bow. Something of the speaker's flies
+  across as they talk, and passers-by stop to laugh. Tap one resident and then another nearby to bring them together.
+  Every word is fiction, written for fictional residents (in Japanese).
 
 - **Same world, same life.** It only reads `zipangu/`'s world data and autonomous economy (it never writes
   to them or saves anything). Residents trade and think, and travel by walking to their place's time-gate
@@ -72,7 +81,7 @@ historical record: a whale swims in the clouds, and a castle turns by clockwork.
 Run it: serve the repository root (`python3 -m http.server`) and open `/edomae/`. Flags: `?debug`,
 `?tau=0.5`, `?speed=N`, `?at=<placeId>`, `?rain=1|0`, `?hanabi=1` (fireworks out of season). Checks: `bash edomae/tools/check.sh`.
 
-**Next:** residents who play off one another; seasons in the landscape; confirm 60 fps on a GPU-backed device
+**Next:** seasons in the landscape; confirm 60 fps on a GPU-backed device
 and find a lighter way to do the ink wobble.
 
 Module contracts: [`js/INTERFACES.md`](js/INTERFACES.md). Third-party code: [`THIRD_PARTY.md`](THIRD_PARTY.md).

@@ -39,13 +39,14 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             s: 0, dir: hash01(def.id, 'dir') < 0.5 ? 1 : -1, phase: hash01(def.id, 'ph'), go: 0, goT: 0,
             mode: 'gone', purpose: null, target: 0, district: null, queue: [], fade: 1, fadeT: 0,
             gest: null, gestT: 0, act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 }, startT: -1, lastStage: a.stage,
-            idle: 4 + hash01(def.id, 'idle') * 10, visible: false, shown: null, tip: 0
+            idle: 4 + hash01(def.id, 'idle') * 10, visible: false, shown: null, tip: 0,
+            scene: null, later: null, em: acting()            // in a conversation (js/duet.js): the scene, a trade that waits, how they act
         };
         if (a.at && layout.byDistrict.has(a.at)) { r.mode = 'stand'; r.district = a.at; r.s = spotFor(r, a.at); }
         if (cast && cast.partner) {
             // two people under one name: the second keeps a pace behind on their own legs
             const q = cast.partner, l2 = castLook({ ...base, id: q.id, stoop: 0, breath: base.breath + 0.7 }, q);
-            r.partner = { look: l2, fig: createFigure(layer, glowLayer, l2, { regalia: REGALIA[q.id] }), s: r.s, dir: r.dir, go: 0, phase: 0.4, act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 } };
+            r.partner = { look: l2, fig: createFigure(layer, glowLayer, l2, { regalia: REGALIA[q.id] }), s: r.s, dir: r.dir, off: r.off - 2, go: 0, phase: 0.4, em: acting(), act: { bow: 0, reach: 0, chin: 0, start: 0, sig: 0, sigT: 0 } };
         }
         for (const q of r.partner ? [fig, r.partner.fig] : [fig]) { q.g.addEventListener('pointerup', e => { if (!e.__dragged) onTap && onTap(r); }); q.g.style.cursor = 'pointer'; }
         list.push(r); byId.set(r.id, r);
@@ -65,6 +66,9 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         place(r.fig.glowBody, 0, 0, r.dir, FS * r.look.scale);
     }
 
+    /** how someone acts in a conversation, laid over the ordinary pose: hand targets with weights, lean, hop, bow */
+    function acting() { return { on: false, near: [52, 56], wn: 0, nearPref: [0.2, 1], far: [48, 58], wf: 0, farPref: [0.2, 1], lean: 0, hop: 0, bow: 0 }; }
+
     const signing = r => { r.gest = 'sig'; r.gestT = 0; };
 
     // the companion of a pair walks to a pace behind the other, at their own gait's speed
@@ -76,8 +80,8 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         p.dir = p.go > 0.05 ? (d > 0 ? 1 : -1) : r.dir;
         const ds = Math.min(Math.abs(d), v * p.go * dt * R / (R - r.off + 2));
         p.s = (((p.s + Math.sign(d) * ds) % L) + L) % L; p.phase += (dt / p.fig.gait.period) * p.go;
-        p.act.sig = r.act.sig; p.act.sigT = r.act.sigT; p.act.umb = r.act.umb;
-        setTransform(p, r.off - 2); p.fig.g.style.opacity = r.fade < 1 ? f(r.fade) : '';
+        p.act.sig = r.act.sig; p.act.sigT = r.act.sigT; p.act.umb = r.act.umb; p.act.em = p.em; p.act.bow = p.em.on ? p.em.bow : 0;
+        setTransform(p, p.off); p.fig.g.style.opacity = r.fade < 1 ? f(r.fade) : '';
         p.fig.update({ phase: p.phase, go: p.go, t: t + 1.3, dt, P, wind, act: p.act, tip: 0 });
     }
 
@@ -100,7 +104,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
 
     // what happens when a leg of the journey ends
     function finishWalk(r) {
-        r.s = r.target; r.go = 0; r.goT = 0;
+        r.go = 0; r.goT = 0;                      // where the last step landed: nobody is slid onto the mark
         if (r.purpose === 'toGate') { r.mode = 'out'; r.fadeT = 0; const t = toriiOf(placeOfDistrict(r.district)); if (t && r.visible) t.pulse(); }
         else { r.mode = 'stand'; r.idle = 6 + Math.random() * 10; }
         r.purpose = null;
@@ -111,7 +115,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         if (!r.queue.length) return false;
         const ev = r.queue[0];
         if (ev.type === 'depart') {
-            if (r.external) return false;                 // finishing a purchase first
+            if (r.external || r.scene) return false;      // finishing a purchase, or a sentence, first
             if ((r.mode === 'stand' || (r.mode === 'walk' && r.purpose === 'potter')) && !r.after) {
                 r.queue.shift();
                 const from = r.district && layout.byDistrict.has(r.district) ? r.district : ev.from;
@@ -184,13 +188,14 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
                 r.act.sig = g === 'sig' ? smooth(0, 0.4, T) * (1 - smooth(SIGN - 0.6, SIGN - 0.05, T)) : 0; r.act.sigT = T;
                 if (T > (g === 'sig' ? SIGN : 2.6)) { r.gest = null; r.act.sig = 0; r.act.bow = 0; r.act.reach = 0; }
             }
-            const thinking = a.stage === 'think' && r.mode === 'stand';
+            r.act.em = r.em; if (r.em.on) r.act.bow = Math.max(r.gest === 'bow' ? r.act.bow : 0, r.em.bow); else if (!r.gest && !r.external) r.act.bow = 0;
+            const thinking = a.stage === 'think' && r.mode === 'stand' && !r.scene;
             r.act.chin = clamp(r.act.chin + (thinking ? dt : -dt) * 2, 0, 1);
             if (r.startT >= 0) { r.startT += dt; r.act.start = Math.sin(Math.PI * clamp(r.startT / 0.7, 0, 1)) * (r.startT < 1.6 ? 1 : 0); if (r.startT > 1.6) { r.startT = -1; r.act.start = 0; } }
             r.tip = Math.max(0, r.tip - dt);
 
             // --- idle life: now and then a few steps along the frontage
-            if (r.mode === 'stand' && !r.gest && !r.external && !thinking && r.queue.length === 0) {
+            if (r.mode === 'stand' && !r.gest && !r.external && !r.scene && !thinking && r.queue.length === 0) {
                 r.idle -= dt; r.habit -= dt;
                 // now and then they simply do the thing they do
                 if (r.habit < 0 && r.cast && r.go < 0.02) { signing(r); r.habit = r.cast.habit * (0.8 + Math.random() * 0.9); }
@@ -211,7 +216,7 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
             if (r.mode === 'walk') {
                 const rem = Math.abs(arcDelta(r.s, r.target, L));
                 r.goT = r.gest ? 0 : rem < v * 0.24 ? 0 : 1;
-                if (rem < 0.6 && r.go < 0.05) finishWalk(r);
+                if (rem < v * 0.24 + 0.6 && r.go < 0.02) finishWalk(r);
             } else r.goT = 0;
             r.go = clamp(r.go + (r.goT > r.go ? dt * 2.4 : -dt * 2.6), 0, 1);
             const ds = r.dir * v * r.go * dt * R / (R - r.off);
@@ -236,12 +241,18 @@ export function createResidents({ layer, glowLayer, layout, W, eco, onTap, torii
         arrive(m) { const r = byId.get(m.agent); if (r) r.queue.push({ type: 'arrive', district: m.district }); },
         trade(m) {
             const r = byId.get(m.agent);
+            if (r && r.scene) { r.later = m; return; }           // when they have finished talking
             if (!r || r.mode !== 'stand' || !r.visible || r.gest || r.external) return;
             // walk over to the keeper and pay (or be paid) hand to hand
             const plan = onTrade && onTrade(r, m);
             if (plan) { r.after = plan.start; startWalk(r, plan.spot, 'potter'); }
             else { r.gest = m.action === 'sell' ? 'bow' : 'reach'; r.gestT = 0; }
         },
+        /** walk to a place in the street (a conversation), or back to one's own spot */
+        walkTo(r, s) { const was = r.dir; startWalk(r, s, 'potter'); if (r.dir !== was) r.go = 0; },
+        /** they were on their way out when they were stopped: on they go */
+        leave(r) { startWalk(r, toriiS(placeOfDistrict(r.district)), 'toGate'); },
+        home(r) { r.idle = 6 + Math.random() * 10; startWalk(r, spotFor(r, r.district), 'potter'); },
         greet(r) { if (!r.external && (!r.gest || r.gestT > 1.6)) signing(r); },
         signing,
         speedOf

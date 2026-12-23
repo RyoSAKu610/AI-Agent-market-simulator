@@ -27,8 +27,14 @@ regalia.js   REGALIA[id] → { sign(T, t) → { near, far, lean, hop, rock, fade
              or carried; createFigure(parent, glow, look, { regalia }) runs it from act.sig / act.sigT
 residents.js createResidents({ layer, glowLayer, layout, W, eco, onTap, toriiOf, onTrade }) — depart → walk to the torii and fade;
              arrive → step out and walk in; events queue, off-screen walks snap; trade → onTrade(r, msg) plan → walk to the keeper, exchange
+             scene / later / em: a conversation holds departures and trades until it ends; em is the acting laid over the pose
+talk.js      TALKS['a b'] → lines (mood sign first, ／ for a second balloon, @ for the companion); SMALL, VOICE, TOKEN by id
+banter.js    relationsOf(agents) → Map(pairKey → { ties, tone }), scriptFor(talk, a, b, { rain, night, seen }) → { first, second, own, beats },
+             reactTo, partingOf, EMOTE[code](T) → pose, columnsOf(text), balloon(style, w, h, seed), footOf, meetAt, pickPair(people, opts)
+duet.js      createDuets({ layer, layout, residents, town, W, onChange, onTap }) → { update(t, dt, P, view), scene, heard, rel, met(msg),
+             meet(a, b), mateOf(r), read(a, b) }: one conversation at a time, walk → greet → lines → parting
 town.js      createTown({ layer, glowLayer, fxLayer, layout, W, onReaderTap }) → { places, all, dogs, update(...), exchange(payer, payee, opts),
-             residentTrade(r, msg, good), makeDog(owner, colour, fox) } — keepers, townsfolk, 読売 and readers, children, chats, stalls,
+             residentTrade(r, msg, good), makeDog(owner, colour, fox), gather(place, mid, half), disperse(place), laugh(place) } — keepers, townsfolk, 読売 and readers, children, chats, stalls,
              animals per family, and the pooled money/goods exchange
 animals.js   quad() four-legged planted-foot solver; createDog, createBeast (horse/ox), createCat (keyed poses; poke()), createFlock, createRabbit
 buildings.js buildDistrict(entry, ctx) (Edo here, other families in eras.js createFamilies, Edo's toys in edotoys.js edoToys(ctx, w));

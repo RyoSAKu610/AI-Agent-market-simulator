@@ -387,7 +387,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
         if (p.state === 'walk') {
             const rem = arcDelta(p.s, p.target, L);
             p.goT = Math.abs(rem) < v * 0.24 ? 0 : 1;
-            if (Math.abs(rem) < 0.6 && p.go < 0.05) { p.s = p.target; p.state = 'idle'; p.timer = 2 + Math.random() * 5; const th = p.then; p.then = null; th && th(); }
+            if (Math.abs(rem) < v * 0.24 + 0.6 && p.go < 0.02) { p.state = 'idle'; p.timer = 3 + Math.random() * 9; const th = p.then; p.then = null; th && th(); }
             else {
                 p.go = clamp(p.go + (p.goT > p.go ? dt * 2.4 : -dt * 2.6), 0, 1);
                 const ds = p.dir * v * p.go * dt * R / (R - p.off);
@@ -427,15 +427,47 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
         if (p.busy) return;
         p.timer -= 1;
         if (p.role === 'passer' && p.state === 'idle' && !p.sheltering) {
-            walkTo(p, clamp(p.s + (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 120), pe.s0 + 30, pe.s1 - 30));
+            if (p.timer > 0) return;                                     // stand a moment and look about
+            const s = clamp(p.s + (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 120), pe.s0 + 30, pe.s1 - 30);
+            if (!inRing(T, s)) walkTo(p, s);
         } else if (p.role === 'child' && p.parent) {
             const want = p.parent.s + (p.parent.dir || 1) * (p.parent.go > 0.3 ? 16 : (Math.random() < 0.5 ? 14 : -14));
-            if (Math.abs(arcDelta(p.s, want, L)) > 8) walkTo(p, want);
+            if (Math.abs(arcDelta(p.s, want, L)) > 8 && !inRing(T, want)) walkTo(p, want);
         }
     }
 
+    // two residents are talking: people leave them room, and a few stop at the edge to watch
+    const inRing = (T, s, by = 6) => !!T.crowd && Math.abs(arcDelta(T.crowd.mid, s, L)) < T.crowd.half + by;
+    function gather(placeId, mid, half) {
+        const T = places.get(placeId); if (!T) return;
+        T.crowd = { mid, half, sides: [0, 0] };
+        const near = T.folk.filter(p => (p.role === 'passer' || p.role === 'child') && !p.busy && !p.sheltering && !p.away && p.state !== 'chat')
+            .map(p => ({ p, d: arcDelta(mid, p.s, L) })).sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+        for (const { p, d } of near) {
+            const inside = Math.abs(d) < half + 8, side = d < 0 ? 0 : 1;
+            if (!inside && (Math.abs(d) > half + 130 || T.crowd.sides[0] + T.crowd.sides[1] >= 3 || T.crowd.sides[side] >= 2)) continue;
+            const at = mid + (side ? 1 : -1) * (half + 13 + T.crowd.sides[side]++ * 15);
+            p.watch = T.crowd; p.laughT = -1;
+            walkTo(p, at, () => { if (p.watch) { p.state = 'watch'; p.dir = arcDelta(p.s, mid, L) > 0 ? 1 : -1; } });
+        }
+    }
+    function disperse(placeId) {
+        const T = places.get(placeId); if (!T || !T.crowd) return;
+        T.crowd = null;
+        for (const p of T.folk) if (p.watch) { p.watch = null; p.laughT = -1; p.act.bow = 0; if (p.state === 'watch') p.state = 'idle'; p.timer = Math.random() * 4; }
+    }
+    /** something funny was said: the onlookers laugh, one after another */
+    function laugh(placeId) { const T = places.get(placeId); if (T) T.folk.filter(p => p.state === 'watch').forEach((p, i) => { p.laughT = -0.3 - i * 0.22; p.laughs = true; }); }
+    function updateWatch(p, dt) {
+        if (!p.laughs) return;
+        p.laughT += dt;
+        const T = p.laughT, up = [0, 0.3, 0.6].reduce((m, a) => Math.max(m, T > a && T < a + 0.26 ? Math.sin(Math.PI * (T - a) / 0.26) : 0), 0);
+        p.act.bow = up * 0.16; p.act.talk = T > 0 && T < 0.9 ? 0.5 : 0;
+        if (T > 1) { p.laughs = false; p.act.bow = 0; p.act.talk = 0; }
+    }
+
     function chatPairs(T, t) {
-        const free = T.folk.filter(p => p.role === 'passer' && p.state === 'walk' && !p.busy && t - p.lastChat > 25);
+        const free = T.folk.filter(p => p.role === 'passer' && p.state === 'walk' && !p.busy && !p.watch && !inRing(T, p.s, 14) && t - p.lastChat > 25);
         for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
             const a = free[i], b = free[j];
             const d = arcDelta(a.s, b.s, L);
@@ -464,7 +496,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
 
     // a small purchase between a townsperson and a keeper (no amount: not the economy's money)
     function ambientBuy(T) {
-        const buyer = T.folk.find(p => p.role === 'passer' && p.state !== 'chat' && !p.busy && p.visible);
+        const buyer = T.folk.find(p => p.role === 'passer' && p.state !== 'chat' && !p.watch && !p.busy && p.visible);
         if (!buyer) return;
         let seller = null, goods = 'bundle';
         const r = Math.random();
@@ -507,6 +539,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
                 if (p.away !== away) { p.away = away; p.fig.g.style.display = away ? 'none' : ''; }
                 if (away) continue;
                 if (p.chatWith && p.chatT >= 0) updateChat(p, dt);
+                if (p.watch) updateWatch(p, dt);
                 if (p.role === 'yomiuri' && !p.busy) { p.callT = (p.callT || 0) + dt; const c = p.callT % 7; p.act.call = c < 0.5 ? ease(c / 0.5) : c < 1.6 ? 1 : c < 2.1 ? 1 - ease((c - 1.6) / 0.5) : 0; }
                 if (p.role === 'reader') {
                     // tapped: lower the sheet and turn it toward us for a few seconds, then read on
@@ -572,7 +605,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
         return c;
     }
 
-    return { places, all, dogs, update, addCompanion, companions, exchange, residentTrade, makeDog, figToRing, footfall, weather, get busySlots() { return slots.filter(s => s.busy).length; } };
+    return { places, all, dogs, update, gather, disperse, laugh, addCompanion, companions, exchange, residentTrade, makeDog, figToRing, footfall, weather, get busySlots() { return slots.filter(s => s.busy).length; } };
 }
 
 // ------------------------------------------------------------------ art for money and goods (drawn around 0,0, ~6 units)
