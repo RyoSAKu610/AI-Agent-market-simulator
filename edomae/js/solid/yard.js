@@ -45,7 +45,7 @@ export function matter(mode = 'solid', map = null) {
             .replace('#include <roughnessmap_fragment>', leaf ? 'float roughnessFactor = roughness;' : 'float roughnessFactor = mix(clamp(vSurf.y + (gt.g - .5) * .12, .04, 1.), .95, gUp); roughnessFactor = mix(roughnessFactor, min(roughnessFactor, .16 + .3 * gt.r + .4 * (1. - gn.y)), gWet);')
             .replace('#include <metalnessmap_fragment>', leaf ? 'float metalnessFactor = 0.;' : 'float metalnessFactor = vSurf.z * (1. - gUp);')
             .replace('#include <normal_fragment_maps>', leaf ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>\nnormal = gBump(-vViewPosition, normal, gH * (1. - .75 * gUp) * smoothstep(60., 14., vViewPosition.z), faceDirection);`)
-            .replace('#include <emissivemap_fragment>', leaf ? '' : 'totalEmissiveRadiance += vTint.rgb * gGlow * 1.7;')
+            .replace('#include <emissivemap_fragment>', leaf ? '' : 'totalEmissiveRadiance += vTint.rgb * (vSurf.w > .5 ? gGlow * 1.7 : gGlow * .95);')
             .replace('#include <aomap_fragment>', `{ float o = vTint.a; reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o * o; reflectedLight.directDiffuse *= .7 + .3 * o; ${leaf ? `
                 #if NUM_DIR_LIGHTS > 0
                 reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * max(0., dot(-normal, directionalLights[0].direction)) * vSurf.y * .5 * (1. - gUp);
@@ -181,7 +181,7 @@ export class Yard {
         return this;
     }
     /** upright tufts: grass, reeds, flowers. where(i) → [x, z] or null */
-    tufts(kind, n, h, cols, where, { snow = 0.5, sway = 0.5, wide = 0.8, lift = 0 } = {}) {
+    tufts(kind, n, h, cols, where, { snow = 0.5, sway = 0.5, wide = kind === 'grass' ? 1.9 : 0.8, lift = 0 } = {}) {
         const R = this.r, C = cols.map(rgb); n = Math.round(n * this.fine);
         for (let i = 0; i < n; i++) { const q = where(i); if (!q) continue; const [x, z] = q, s = h * (0.6 + R() * 0.7) / 2, y = this.high(x, z) + lift, c = C[Math.floor(R() * C.length)], k = 0.55 + R() * 0.5, a = R() * 3.14; for (const e of [0, 1.57]) this.card(kind, [x, y + s * 0.94, z], [Math.cos(a + e) * s * wide, 0, Math.sin(a + e) * s * wide], [(R() - 0.5) * 0.1, s, (R() - 0.5) * 0.1], [0, 1, 0.12], [c[0] * k, c[1] * k, c[2] * k], snow, 0.55, sway); }
         return this;
