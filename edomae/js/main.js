@@ -28,6 +28,7 @@ import { buildDistrict, emptyLive } from './buildings.js';
 import { torii as makeTorii, SP, oval } from './kit.js';
 import { createSky } from './sky.js';
 import { createEdoscape } from './edoscape.js';
+import { createVistas } from './vistas.js';
 import { createEdoStreet } from './edostreet.js';
 import { materialsAt, writeMaterials, skyGrade, shadowAt } from './materials.js';
 import { createLife } from './life.js';
@@ -84,6 +85,7 @@ const glowL = el('g', { class: 'glow' }, svg);
 const glowWorld = el('g', {}, glowL);
 const sky = createSky(skyL, el('g', {}, skyL), defs);
 const edoscape = createEdoscape(skyL, el('g', {}, glowL), defs, layout, { hanabi: HANABI });
+const vistas = createVistas(skyL, el('g', {}, glowL), layout, { onToy: t => showToy(t) });
 // rain: fine slanted strokes over everything (not ink-wobbled), pooled
 const rainL = el('g', { class: 'rain', style: 'pointer-events:none' }, svg);
 // all the drops are one path: one attribute write per frame, however hard it rains
@@ -335,6 +337,7 @@ function resize() {
     for (const [k, v] of [['x', 0], ['y', fy0], ['width', VW], ['height', fy1 - fy0]]) filterEl.setAttribute(k, f(v));
     sky.resize(VW, VH, GY, skyTop);
     edoscape.resize(VW, VH, GY);
+    vistas.resize(VW, GY, skyTop);
     if (street && !street.ready) {
         street.ready = true;
         const edo = places.filter(p => p.entry.family === 'edo');
@@ -367,7 +370,7 @@ svg.addEventListener('pointerup', e => { if (drag.id === e.pointerId && drag.mov
 const endDrag = e => {
     if (drag.id !== e.pointerId) return;
     if (drag.moved) { vel = reduce ? 0 : clamp(drag.v, -2400, 2400); drag.wasDrag = true; setTimeout(() => { drag.wasDrag = false; }, 0); }
-    else if (!e.target.closest || !e.target.closest('.resident, .critter, .sign, .animal, .flock, .water-hit')) hideCaption();
+    else if (!e.target.closest || !e.target.closest('.resident, .critter, .sign, .animal, .flock, .water-hit, .toy')) hideCaption();
     drag.id = null; card.classList.remove('dragging');
 };
 svg.addEventListener('pointerup', endDrag);
@@ -401,6 +404,13 @@ function showReader(p) {
     p.showT = 4.5;
     const kind = SHEET_TITLE[p.look.sheet] || '瓦版';
     fillCaption(`${kind}：${m ? headline(m, 60) : 'きょうの刷りはまだ'}`, m ? `${m.label || ''}の刷り` : '', placeShortJa(p.pe.place), m && m.agent ? `../zipangu/#/agent/${m.agent}` : null, '記事の住人へ →');
+}
+// something out in the scenery answered a tap: what it is, what it did, how many have been found so far
+const found = new Set();
+function showToy(t) {
+    selected = null;
+    found.add(t.id);
+    fillCaption(t.title, t.line, `${placeShortJa(t.place.place)}　みつけたもの ${found.size}`, null);
 }
 function showCreature(c) {
     selected = null;
@@ -501,7 +511,8 @@ function frame(t, dt, stepSim = true) {
     if (!drag.moved && Math.abs(vel) > 1) { view += vel * dt; vel *= Math.exp(-2.6 * dt); if (Math.abs(vel) < 4) vel = 0; }
     view = ((view % LEN) + LEN) % LEN;
     tau = PIN ?? tauOf(eco.clock);
-    P = skyGrade(legible(warm(palette(tau))), town.weather.rain || 0);
+    const inEdo = edoscape.presence(view), mood = vistas.look(view, inEdo);
+    P = skyGrade(legible(warm(palette(tau))), town.weather.rain || 0, mood);
     applyPalette(svg, P);
     const mk = [...P.paper, ...P.ink, P.sunset * 100, P.lamp * 100, (town.weather.rain || 0) * 50].map(v => Math.round(v)).join();
     if (mk !== lastMat) { lastMat = mk; writeMaterials(svg, materialsAt(P)); svg.style.setProperty('--sun', f(shadowAt(tau).k * (1 - P.inkT) * (1 - clamp((town.weather.rain || 0) * 2, 0, 1)))); }
@@ -518,8 +529,8 @@ function frame(t, dt, stepSim = true) {
     wetLocal = RAIN === null ? wetness(T0, sekkiOf, 1) : clamp(wetLocal + (rain > 0 ? dt * 0.25 : -dt * 0.02), 0, 1);
     town.weather.rain = rain; town.weather.wet = wetLocal;
     drawRain(rain, dt);
-    const inEdo = edoscape.presence(view);
-    sky.draw(tau, t, dt, P, wind.value, P.night, view, { rain, far: 1 - inEdo });
+    sky.draw(tau, t, dt, P, wind.value, P.night, view, { rain, far: 1 - Math.min(1, inEdo + mood.sum), kites: inEdo, sea: mood.sea, noSun: mood.noSun, noCloud: mood.noCloud });
+    vistas.draw(tau, t, dt, P, view, { rain, wind: wind.value });
     // 川開き: the season of the 両国 fireworks, 小満 to 処暑
     edoscape.draw(tau, t, dt, P, view, { rain, summer: sk0 >= 7 && sk0 <= 13, wind: wind.value });
     street.update(t, dt, P, wind.value, view, half, tau, edoscape.flashLit, rain);

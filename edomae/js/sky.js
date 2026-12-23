@@ -72,7 +72,8 @@ export function createSky(root, glow, defs) {
     };
 
     // 銀河鉄道: seven cars with lit windows, riding a curve across the night sky
-    const trainG = el('g', { opacity: 0 }, g);
+    const trainAll = el('g', {}, g), trainG = el('g', { opacity: 0 }, trainAll);
+    let lastSea = '';
     const trainGlow = el('g', { opacity: 0 }, glow);
     const cars = Array.from({ length: 7 }, (_, i) => {
         const cg = el('g', {}, trainG);
@@ -98,11 +99,12 @@ export function createSky(root, glow, defs) {
             const a = trainPath(0), b = trainPath(0.5), c = trainPath(1);
             milky.setAttribute('d', `M${pt(a)} Q${f(b[0])} ${f(2 * b[1] - (a[1] + c[1]) / 2)} ${pt(c)}`);
         },
-        draw(tau, t, dt, P, wind, night, viewS = 0, { rain = 0, far = 1 } = {}) {
+        draw(tau, t, dt, P, wind, night, viewS = 0, { rain = 0, far = 1, kites: kiteAir = 1, sea = 0, noSun = 0, noCloud = 0 } = {}) {
             s0.setAttribute('stop-color', rgb(P.top));
             sm.setAttribute('stop-color', rgb(P.mid || mix(P.top, P.bottom, 0.4)));
             s1.setAttribute('stop-color', rgb(P.bottom));
-            starG.setAttribute('opacity', f(P.night));
+            starG.setAttribute('opacity', f(P.night * (1 - sea)));
+            if (sea !== lastSea) { lastSea = sea; trainAll.setAttribute('opacity', f(1 - sea)); }
             if (P.night > 0.01) for (const s of stars) s.n.setAttribute('opacity', f(0.55 + 0.45 * Math.sin(t * s.sp + s.ph)));
             milky.setAttribute('opacity', f(P.night * 0.05));
             const su = (tau - SUN_SPAN[0]) / SUN_SPAN[1];
@@ -111,23 +113,23 @@ export function createSky(root, glow, defs) {
                 sunG.setAttribute('transform', `translate(${f(x)} ${f(y)})`);
                 sunG.style.display = '';
                 sunDisk.setAttribute('fill', rgb(mix(toRGB('#fbf3df'), toRGB('#df5a3a'), P.sunset)));
-                sunG.setAttribute('opacity', f(1 - smooth(0.05, 0.5, rain)));
+                sunG.setAttribute('opacity', f((1 - smooth(0.05, 0.5, rain)) * (1 - noSun)));
             } else sunG.style.display = 'none';
             const mu = ((((tau - MOON_SPAN[0]) % 1) + 1) % 1) / MOON_SPAN[1];
             if (mu <= 1.02) {
                 const [x, y] = moonArc(clamp(mu, 0, 1));
                 moonG.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(-24)`);
                 moonG.style.display = '';
-                moonG.setAttribute('opacity', f(smooth(0, 0.08, mu) * smooth(1.02, 0.94, mu)));
+                moonG.setAttribute('opacity', f(smooth(0, 0.08, mu) * smooth(1.02, 0.94, mu) * (1 - noSun)));
             } else moonG.style.display = 'none';
-            mist.setAttribute('opacity', f(0.6 - 0.45 * P.night));
+            mist.setAttribute('opacity', f((0.6 - 0.45 * P.night) * (1 - noCloud)));
             // far skyline: tiled, sliding at a quarter of the street's speed
             const sx = -(((viewS * 0.25) % PER) + PER) % PER;
             farA.setAttribute('transform', `translate(${f(sx)} ${f(horizon - 1)})`);
             farB.setAttribute('transform', `translate(${f(sx + PER)} ${f(horizon - 1)})`);
             farG.setAttribute('opacity', f((0.26 - 0.1 * P.night) * far));
             // kites: up by day in dry weather; hauled down otherwise
-            const fly = rain < 0.03 ? 1 - smooth(0.25, 0.55, P.lamp) : 0;
+            const fly = rain < 0.03 && kiteAir > 0.3 ? 1 - smooth(0.25, 0.55, P.lamp) : 0;
             for (const k of kites) {
                 if (k.up < 0) k.up = fly;                 // as the scene opens they are already up, or already in
                 k.up += Math.max(-dt * 0.5, Math.min(dt * 0.25, fly - k.up));
@@ -146,7 +148,7 @@ export function createSky(root, glow, defs) {
             flightT -= dt;
             const fu = 1 - flightT / 14;
             for (const b of flight) {
-                if (flightT > 14 || flightT < 0 || P.night > 0.6) { b.n.setAttribute('d', ''); continue; }
+                if (flightT > 14 || flightT < 0 || P.night > 0.6 || noCloud > 0.3) { b.n.setAttribute('d', ''); continue; }
                 const x = lerp(VW + 40, -60, fu) - b.dx, y = top + 40 + Math.sin(fu * 3) * 8 + b.dy;
                 const w = 3.4 * (0.4 + 0.6 * Math.abs(Math.sin(fu * 70 + b.dx)));
                 b.n.setAttribute('d', `M${f(x - 3.4)} ${f(y - w * 0.5)} Q${f(x - 1.6)} ${f(y - w)} ${f(x)} ${f(y)} Q${f(x + 1.6)} ${f(y - w)} ${f(x + 3.4)} ${f(y - w * 0.5)}`);
@@ -161,7 +163,7 @@ export function createSky(root, glow, defs) {
             // the night train: runs only after dark, a crossing every ~50 s
             const on = smooth(0.3, 0.7, night);
             trainG.setAttribute('opacity', f(on));
-            trainGlow.setAttribute('opacity', f(on));
+            trainGlow.setAttribute('opacity', f(on * (1 - sea)));
             if (on > 0.01) {
                 trainT += dt;
                 const period = 52, cross = 34;

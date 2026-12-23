@@ -36,8 +36,21 @@ export const MATERIALS = {
     ai: ['#2f5580', '#22365c'],          // 藍
     shu: ['#c8472f', '#7c3028'],         // 朱
     lit: ['#e9dcc0', '#ffc469'],         // paper windows far away: they light at dusk
-    foam: ['#f4faf8', '#7f93b8']
+    foam: ['#f4faf8', '#7f93b8'],
+    // beyond Edo: what the other time-slices are made of
+    yama: ['#a3c1cf', '#2b3b60'], yamaD: ['#86a9bb', '#233254'],          // mountains, near and further
+    moss: ['#aabf7e', '#31484a'], leafD: ['#7f9f66', '#233a42'], aki: ['#e2a560', '#6b4440'],
+    sakura: ['#f6c3d1', '#70506e'], sakuraD: ['#eaa2b9', '#5e4060'],
+    brick: ['#d3906f', '#5c3a44'], cream: ['#f5ead0', '#454564'], sand: ['#efdfba', '#4a4560'],
+    gold: ['#e8c661', '#75623a'], goldD: ['#cba646', '#5f4f34'],
+    glass: ['#bcdde4', '#2b4a68'], iron: ['#a1abb3', '#333c55'], copper: ['#8cbcab', '#2e5058'],
+    snow: ['#f6fafc', '#55628a'], coral: ['#f3a08e', '#7c4252'], teal: ['#7cc2be', '#235059'],
+    lilac: ['#c9b8e1', '#4b4470'], beni: ['#e47b64', '#86363a'],
+    // lights that come on at dusk, like `lit`
+    neonP: ['#f3b3cd', '#ff62b0'], neonC: ['#b2e0e3', '#4fe6ee'], neonY: ['#f3e1a4', '#ffd75e'], neonG: ['#c3e4b6', '#86f7ae']
 };
+/** Materials that are light itself: they turn from their day colour to a glow with the lamps, not with the ink. */
+export const LIGHTS = new Set(['lit', 'neonP', 'neonC', 'neonY', 'neonG']);
 const SUN = hex('#ff9a5a');
 const EVE = hex('#f2b48e'), EVE_D = hex('#8f7fa0'), EVE_N = hex('#7a4458'), EVE_DN = hex('#3f2c4c'), RAIN_W = hex('#a4b8ba'), RAIN_D = hex('#71888f');
 const PARSED = Object.entries(MATERIALS).map(([k, [d, n]]) => [k, hex(d), hex(n)]);
@@ -62,12 +75,13 @@ function readable(c, ink, day, night) {
 export function materialsAt(P, haze = 0, air = P.paper) {
     const out = {}, n = clamp01(P.inkT), sun = P.sunset * 0.26 * (1 - n * 0.5);
     for (const [k, day, night] of PARSED) {
-        let c = k === 'lit' ? mix(day, night, clamp01((P.lamp - 0.15) / 0.5)) : mix(day, night, n);
+        const light = LIGHTS.has(k);
+        let c = light ? mix(day, night, clamp01((P.lamp - 0.15) / 0.5)) : mix(day, night, n);
         if (k === 'water' || k === 'waterD') c = mix(c, mix(k === 'water' ? EVE : EVE_D, k === 'water' ? EVE_N : EVE_DN, n), P.sunset * 0.62);
-        else if (k !== 'lit') c = mix(c, SUN, sun);
+        else if (!light) c = mix(c, SUN, sun);
         if (P.wet && (k === 'water' || k === 'waterD')) c = mix(c, mix(k === 'water' ? RAIN_W : RAIN_D, night, n), 0.7 * P.wet);
-        if (k !== 'lit') c = readable(c, P.ink, day, night);
-        out[k] = mix(c, air, k === 'lit' ? haze * 0.45 * n + haze * (1 - n) : haze);
+        if (!light) c = readable(c, P.ink, day, night);
+        out[k] = mix(c, air, light ? haze * 0.45 * n + haze * (1 - n) : haze);
     }
     out.ink = mix(P.ink, air, haze * 0.86);
     out.paper = mix(P.paper, air, haze);
@@ -93,11 +107,16 @@ export function writeMaterials(node, mats, withInk = false) {
  * The sky as a print has it: a band of Prussian blue wiped away downward (一文字ぼかし) to a
  * warm horizon; under rain the colour goes out of it. Adds `mid`, and leaves paper and ink alone.
  */
-export function skyGrade(P, rain = 0) {
+export function skyGrade(P, rain = 0, mood = null) {
     const day = 1 - clamp01(P.inkT), dusk = P.sunset * day;
     let top = mix(P.top, hex('#5a9cc2'), 0.7 * day), bottom = mix(P.bottom, hex('#fbe6c6'), 0.55 * day), mid = mix(mix(top, bottom, 0.62), hex('#dbeae8'), 0.5 * day);
     // at sundown the blue holds overhead while the horizon burns
     top = mix(top, hex('#5f7fae'), 0.75 * dusk); mid = mix(mid, hex('#f3c9a6'), 0.8 * dusk); bottom = mix(bottom, hex('#ff9d63'), 0.7 * dusk);
+    // a place's own air: [top, mid, bottom] by day and by night, laid over the hour's sky by its weight
+    if (mood && mood.w > 0.001) {
+        const n = clamp01(P.inkT), w = mood.w * (0.86 - 0.42 * P.sunset), at = i => mix(mood.day[i], mood.night[i], n);
+        top = mix(top, at(0), w); mid = mix(mid, at(1), w); bottom = mix(bottom, at(2), w);
+    }
     const wet = 0.78 * clamp01(rain), grey = mix(hex('#a9b4b9'), hex('#1a2136'), clamp01(P.inkT)), pale = mix(hex('#dfe0d8'), hex('#2a3250'), clamp01(P.inkT));
     top = mix(top, grey, wet); mid = mix(mid, mix(grey, pale, 0.6), wet); bottom = mix(bottom, pale, wet);
     return { ...P, top, bottom, mid, sunset: P.sunset * (1 - wet), wet: clamp01(rain) };

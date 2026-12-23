@@ -50,7 +50,7 @@ main { width: min(1180px, 100%); display: flex; flex-direction: column; align-it
 #stage svg .pp { fill: var(--paper, #fdfdfc); }
 #stage svg .pp-stroke { stroke: var(--paper, #fdfdfc); }
 #stage svg .glow { mix-blend-mode: screen; pointer-events: none; }
-#stage svg .sign { cursor: pointer; }
+#stage svg .sign, #stage svg .toy { cursor: pointer; }
 #stage svg .sign:hover path:first-of-type { stroke-width: 1.3; }
 
 .hud { position: absolute; color: var(--ink); pointer-events: none; font-family: var(--mincho); margin: 0; text-shadow: 0 0 4px var(--paper, #fdfcf8), 0 0 8px var(--paper, #fdfcf8); }
@@ -109,5 +109,29 @@ main { width: min(1180px, 100%); display: flex; flex-direction: column; align-it
 .m-shu { fill: var(--m-shu); }
 .m-lit { fill: var(--m-lit); }
 .m-foam { fill: var(--m-foam); }
+.m-yama { fill: var(--m-yama); }
+.m-yamaD { fill: var(--m-yamaD); }
+.m-moss { fill: var(--m-moss); }
+.m-leafD { fill: var(--m-leafD); }
+.m-aki { fill: var(--m-aki); }
+.m-sakura { fill: var(--m-sakura); }
+.m-sakuraD { fill: var(--m-sakuraD); }
+.m-brick { fill: var(--m-brick); }
+.m-cream { fill: var(--m-cream); }
+.m-sand { fill: var(--m-sand); }
+.m-gold { fill: var(--m-gold); }
+.m-goldD { fill: var(--m-goldD); }
+.m-glass { fill: var(--m-glass); }
+.m-iron { fill: var(--m-iron); }
+.m-copper { fill: var(--m-copper); }
+.m-snow { fill: var(--m-snow); }
+.m-coral { fill: var(--m-coral); }
+.m-teal { fill: var(--m-teal); }
+.m-lilac { fill: var(--m-lilac); }
+.m-beni { fill: var(--m-beni); }
+.m-neonP { fill: var(--m-neonP); }
+.m-neonC { fill: var(--m-neonC); }
+.m-neonY { fill: var(--m-neonY); }
+.m-neonG { fill: var(--m-neonG); }
 .shade { fill: #2a1f4a; stroke: none; opacity: calc(.10 + .16 * var(--sun, 0)); }
 .washed-in .wash { display: none; }

@@ -228,7 +228,7 @@ export function createEdoscape(root, glow, defs, layout, { hanabi = false } = {}
         flashLit: 0,
         resize(w, h, gy) { VW = w; GY = gy; },
         /** how far the view is inside the city: 1 in it, 0 away from it */
-        presence(view) { return 1 - smooth(halfSpan - 60, halfSpan + VW * 0.42, Math.abs(arc(mid, view))); },
+        presence(view) { return 1 - smooth(halfSpan - 130, halfSpan + 130, Math.abs(arc(mid, view))); },
         draw(tau, t, dt, Pal, view, { rain = 0, summer = false, wind = 0 } = {}) {
             const e = this.presence(view);
             if (Math.abs(e - op) > 0.002) { op = e; g.style.display = e > 0.003 ? '' : 'none'; g.setAttribute('opacity', f(e)); }
