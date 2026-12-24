@@ -1,6 +1,6 @@
 {
   "hakuuchi": {
-    "scale": 0.9, "back": 0.03, "tris": 40000, "lite": 12000, "face": 1.67, "split": 0.7,
+    "colors": true, "scale": 0.9, "back": 0.03, "tris": 40000, "lite": 12000, "face": 1.67, "split": 0.7,
     "joints": {
       "hips": [0, 1.02, 0], "chest": [0, 1.2, 0], "head": [0, 1.55, -0.01],
       "arm": [0.15, 1.42, -0.025], "fore": [0.29, 1.245, -0.02], "hand": [0.44, 1.06, 0.01],

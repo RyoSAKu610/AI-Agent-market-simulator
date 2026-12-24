@@ -33,19 +33,23 @@ def read_glb(path):
 def weights(P, C, I, s):
     """17 weights a vertex: hips chest head · arm fore hand (right 3–5, left 6–8) · leg shin foot (9–11, 12–14) · sleeves."""
     x, y, z = P.T; ax = np.abs(x); left = x > 0; J = s['joints']; W = np.zeros((len(P), 17)); row = np.arange(len(P))
-    r, g, b = C.T; lum = C.mean(1); skin = (r - b > .1) & (r > .8) & (g > .55) & (g < r - .08) & (b > .55); dark = lum < .4; pale = (lum > .72) & ~skin; blue = (b > r + .02) & (lum < .35)
+    r, g, b = C.T; lum = C.mean(1); no = np.zeros(len(P), bool)
+    if s.get('tan'): skin = (r - b > .12) & (r > .45) & (g < r - .06) & (g > .5 * r) & (b < .8 * g + .05)
+    else: skin = (r - b > .1) & (r > .8) & (g > .55) & (g < r - .08) & (b > .55)
+    # some parts are told apart by colour: dark hair over the collar, a pale collar and sleeve, a blue skirt beside the arm
+    dark, pale, blue = (lum < .4, (lum > .72) & ~skin, (b > r + .02) & (lum < .35)) if s.get('colors') else (no, no, no)
     def add(k, v): np.add.at(W, (row, np.broadcast_to(k, len(P))), v)
     neck = J['head'][1] - .03; collar = pale & (y < neck + .055) & (z > -.12) & (ax < .12)
     head = np.where(collar, 0, ease(neck - .03, neck + .03, y)); head = np.where(dark & (y > neck - .04) & ~blue, 1, head)
     chest = ease(J['chest'][1] - .16, J['chest'][1] + .04, y); hem = s['split']; thigh = ease(J['leg'][1] + .06, hem + .04, y); k, a = J['shin'][1], J['foot'][1]
-    shin = ease(k + .07, k - .06, y); foot = ease(a + .06, a, y); half = np.where(y < hem, left * 1., ease(-.075, .075, x)); leg = (1 - chest) * thigh
+    shin = ease(k + .07, k - .06, y); foot = ease(a + .06, a, y); half = ease(-s['wide'], s['wide'], x) if s.get('wide') else np.where(y < hem, left * 1., ease(-.075, .075, x)); leg = (1 - chest) * thigh
     for i, side in ((9, 1 - half), (12, half)): add(i, leg * side * (1 - shin)); add(i + 1, leg * side * shin * (1 - foot)); add(i + 2, leg * side * shin * foot)
     add(0, (1 - chest) * (1 - thigh)); add(1, chest * (1 - head)); add(2, chest * head)
     # an arm is what lies outside the line down the side of the body; blue cloth near it is the skirt
     (sx, sy), (ex, ey), (hx, hy) = J['arm'][:2], J['fore'][:2], J['hand'][:2]; ys, xs = zip(*s['side'])
     arm = (ax > np.interp(y, ys, xs)) & (y > ys[0]) & (y < sy + .08) & ~(blue & (ax < s.get('skirt', 0)))
     root = np.where(y > sy - .15, ease(sx - .05, sx + .065, ax + .35 * (sy - y).clip(0)), 1.) * arm; elbow = ease(ex - .05, ex + .055, ax)
-    hand = ease(hx - .035, hx + .01, ax) * (~pale) * (skin | (ax > hx + .01)); drop = np.interp(ax, [sx, ex, hx], [sy, ey, hy]) - y
+    hand = ease(hx - .035, hx + .01, ax) * (~pale) * (skin | (ax > hx + .01) | (not s.get('colors'))); drop = np.interp(ax, [sx, ex, hx], [sy, ey, hy]) - y
     cloth = ease(.045, .2, drop) * (1 - hand) * ease(sx + .02, sx + .12, ax) if s['sleeves'] else 0 * x
     W *= (1 - root)[:, None]; b0 = np.where(left, 6, 3); add(b0, root * (1 - cloth) * (1 - elbow)); add(b0 + 1, root * (1 - cloth) * elbow * (1 - hand)); add(b0 + 2, root * (1 - cloth) * elbow * hand); add(15 + left, root * cloth)
     # soften across the welded surface, so that no seam opens
