@@ -77,6 +77,11 @@ def pack(id_, P, N, UV, bone, wt, I, bones, rest):
 def main(id_, glb, simplifier):
     s = json.loads((HERE / 'figures.json').read_text())[id_]; P, N, UV, I, img = read_glb(glb); P[:, 1] -= P[:, 1].min(); P[:, 2] -= s['back']; w, h = img.size; tex = np.asarray(img) / 255.
     C = tex[np.clip((UV[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((UV[:, 0] % 1 * w).astype(int), 0, w - 1)]; bone, wt, skin = weights(P, C, I, s); K = s['scale']; J = s['joints']
+    # drawn with the palms to the front: the forearm turns, more towards the wrist, until they face the body
+    for side, f, h in ((1, 7, 8), (-1, 4, 5)) if s.get('twist') else ():
+        e, d = np.array(J['fore']) * [side, 1, 1], (np.array(J['hand']) - J['fore']) * [side, 1, 1]; t = (P - e) @ d / (d @ d); d = d / np.linalg.norm(d)
+        g = np.radians(s['twist']) * side * ease(.3, 1, t) * (((bone == f) | (bone == h)) * (wt / 255.)).sum(1); c, n = np.cos(g)[:, None], np.sin(g)[:, None]
+        turn = lambda A: A * c + np.cross(d, A) * n + np.outer(A @ d, d) * (1 - c); P, N = turn(P - e) + e, turn(N)
     # a face takes the light as one smooth curve: no hard shade from the nose or the cheeks
     fy = s['face']; f = (ease(fy - .11, fy - .05, P[:, 1]) * (P[:, 2] > 0) * skin)[:, None]; R = np.stack([P[:, 0] * 1.1, (P[:, 1] - fy) * .45 + .02, np.full(len(P), .16)], 1); N = N * (1 - f) + f * R / np.linalg.norm(R, axis=1)[:, None]; N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-6)
     def two(names, first): return [[(-1 if k == 0 else 1) * J[n][0], *J[n][1:], first if i == 0 else 3 + base + k * 3 + i - 1] for base in (0 if first == 1 else 6,) for k in (0, 1) for i, n in enumerate(names)]
