@@ -48,6 +48,7 @@ def weights(P, C, I, s):
     # an arm is what lies outside the line down the side of the body; blue cloth near it is the skirt
     (sx, sy), (ex, ey), (hx, hy) = J['arm'][:2], J['fore'][:2], J['hand'][:2]; ys, xs = zip(*s['side'])
     arm = (ax > np.interp(y, ys, xs)) & (y > ys[0]) & (y < sy + .08) & ~(blue & (ax < s.get('skirt', 0)))
+    if s.get('hair'): arm &= ~((np.abs(C - s['hair']['is']).max(1) < s['hair']['near']) & (y > s['hair']['from']))   # long hair over the shoulders stays with the body
     root = np.where(y > sy - .15, ease(sx - .05, sx + .065, ax + .35 * (sy - y).clip(0)), 1.) * arm; elbow = ease(ex - .05, ex + .055, ax)
     hand = ease(hx - .035, hx + .01, ax) * (~pale) * (skin | (ax > hx + .01) | (not s.get('colors'))); drop = np.interp(ax, [sx, ex, hx], [sy, ey, hy]) - y
     cloth = ease(.045, .2, drop) * (1 - hand) * ease(sx + .02, sx + .12, ax) if s['sleeves'] else 0 * x
@@ -80,7 +81,7 @@ def main(id_, glb, simplifier):
     # drawn with the palms to the front: the forearm turns, more towards the wrist, until they face the body
     for side, f, h in ((1, 7, 8), (-1, 4, 5)) if s.get('twist') else ():
         e, d = np.array(J['fore']) * [side, 1, 1], (np.array(J['hand']) - J['fore']) * [side, 1, 1]; t = (P - e) @ d / (d @ d); d = d / np.linalg.norm(d)
-        g = np.radians(s['twist']) * side * ease(.3, 1, t) * (((bone == f) | (bone == h)) * (wt / 255.)).sum(1); c, n = np.cos(g)[:, None], np.sin(g)[:, None]
+        g = np.radians(s['twist']) * side * ease(s.get('wrist', .3), 1.05 if s.get('wrist') else 1, t) * (((bone == f) | (bone == h)) * (wt / 255.)).sum(1); c, n = np.cos(g)[:, None], np.sin(g)[:, None]
         turn = lambda A: A * c + np.cross(d, A) * n + np.outer(A @ d, d) * (1 - c); P, N = turn(P - e) + e, turn(N)
     # a face takes the light as one smooth curve: no hard shade from the nose or the cheeks
     fy = s['face']; f = (ease(fy - .11, fy - .05, P[:, 1]) * (P[:, 2] > 0) * skin)[:, None]; R = np.stack([P[:, 0] * 1.1, (P[:, 1] - fy) * .45 + .02, np.full(len(P), .16)], 1); N = N * (1 - f) + f * R / np.linalg.norm(R, axis=1)[:, None]; N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-6)

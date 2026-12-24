@@ -40,7 +40,7 @@ changes them.
 | `js/materials.js` | Pure. What things are made of (いぶし瓦, 漆喰, timber, stone, water …) by day and night, haze by distance, shadows, the graded sky. Shapes take a class `m-<name>`; `edomae.css` fills it from `--m-<name>`. |
 | `js/edoscape.js`, `js/edostreet.js` | The city behind the Edo street (富士, castle, roofs, back streets in parallax, 和火) and the front of it (earth road, quay, canal, boats, willows). |
 | `js/lib/` | Ports of line-art-animation (MIT, `THIRD_PARTY.md`). Same API as the original; keep the headers. |
-| `tools/` | `edomae.test.mjs` and `check.sh`. `figure.py` (with `figures.json`, `simplify.mjs`) fits the joints to a modelled figure and writes `figures/`. `tools/model/` makes such a figure for nothing, on your own machine, with open models: `draw.py` → `front.py` → `shape.py` → `skin.py`, then `figure.py`; `sheets.json` holds the descriptions used. |
+| `tools/` | `edomae.test.mjs` and `check.sh`. `figure.py` (with `figures.json`, `simplify.mjs`) fits the joints to a modelled figure and writes `figures/`. `tools/model/` makes such a figure for nothing, on your own machine, with open models: `draw.py` → `front.py` → `shape.py` → (`mend.py` for long skirts) → `skin.py`, then `figure.py`; `sheets.json` holds the descriptions used. |
 
 ## Non-negotiables
 
