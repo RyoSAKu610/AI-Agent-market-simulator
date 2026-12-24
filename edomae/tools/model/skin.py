@@ -1,7 +1,11 @@
-"""4. A mesh + its sheet → a coloured GLB: python skin.py mesh.npz sheet.png out.glb <three's meshopt_simplifier.module.js> [40000 triangles]
+"""4. A mesh + its sheet → a coloured GLB:
+
+  python skin.py mesh.npz sheet.png out.glb <three's meshopt_simplifier.module.js> [40000 triangles] [id]
 
 The drawing is first bent gently onto the mesh's outline. Colours are read from the view a surface faces; what neither
-view sees takes the colour of the nearest seen place along the surface. GAP: smallest paper gap (pixels) left out. Then tools/figure.py fits the joints. Needs numpy, scipy, opencv, Pillow, xatlas and node.
+view sees takes the colour of the nearest seen place along the surface. With an id of tools/figures.json, the same goes
+for what lies beside its line down the side. GAP: smallest paper gap (pixels) left out. Then tools/figure.py fits the
+joints. Needs numpy, scipy, opencv, Pillow, xatlas and node.
 """
 import sys, io, json, struct, subprocess, tempfile, os, numpy as np, cv2, xatlas
 from PIL import Image
@@ -10,7 +14,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 mesh, sheet, out, LIB = sys.argv[1:5]; TRIS = int((sys.argv[5:] + ['40000'])[0]); TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'simplify.mjs'); LIB = os.path.abspath(LIB)
-d = np.load(mesh); V, F = d['v'].astype(float), d['f'].astype(np.int64)
+ARG = 6; d = np.load(mesh); V, F = d['v'].astype(float), d['f'].astype(np.int64)
 def pieces(V, F): n, l = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(V),) * 2), False); return n, l[F[:, 0]]
 n, l = pieces(V, F); size = np.bincount(l, minlength=n); F = F[size[l] > .004 * len(F)]; print('pieces', n, 'kept', (size > .004 * size.sum()).sum())
 used = np.unique(F); m = np.full(len(V), -1); m[used] = np.arange(len(used)); V, F = V[used], m[F]
@@ -50,7 +54,8 @@ def fit(img, q, Z):
     for c in range(1, k + 1): r = lab == c; q = q & ~nd.binary_dilation(r) if r.sum() >= least and np.abs(img[r].mean(0) - bg[:3]).max() <= 5 else q
     core = nd.binary_erosion(q, iterations=max(2, round(img.shape[0] / 230))); im = nd.distance_transform_edt(~core, return_indices=True, return_distances=False); full = img[im[0], im[1]]
     I = put(cv2.resize(full, sz, interpolation=cv2.INTER_AREA if img.shape[0] > sz[1] else cv2.INTER_CUBIC), np.zeros(M.shape + (3,), np.uint8)); Q = put(cv2.resize(q.astype(np.uint8) * 255, sz), np.zeros(M.shape, np.uint8)); near = nd.distance_transform_edt(Q < 128, return_indices=True, return_distances=False); I = I[near[0], near[1]]
-    (p, n), (t, tn) = rim(M), rim(Q > 128); tree = cKDTree(np.c_[t, tn * 40]); yy, xx = np.mgrid[:M.shape[0], :M.shape[1]].astype(np.float32); D = np.zeros(M.shape + (2,), np.float32); px, py = p.astype(int).T
+    shut = lambda b: nd.binary_closing(np.pad(b, 9), iterations=7)[9:-9, 9:-9]; (p, n), (t, tn) = rim(shut(M)), rim(shut(Q > 128));   # narrow gaps are no outline
+    tree = cKDTree(np.c_[t, tn * 40]); yy, xx = np.mgrid[:M.shape[0], :M.shape[1]].astype(np.float32); D = np.zeros(M.shape + (2,), np.float32); px, py = p.astype(int).T
     for s in (90, 60, 40, 28, 20, 14, 10, 10):
         at = p + D[py, px]; d, k = tree.query(np.c_[at, n * 40]); r = t[k] - at; ok = d < max(24, min(60, s)); w = np.zeros(M.shape, np.float32); w[py[ok], px[ok]] = 1; f = np.zeros(M.shape + (2,), np.float32); f[py[ok], px[ok]] = r[ok]
         g = cv2.GaussianBlur(w, (0, 0), s); D += .8 * cv2.GaussianBlur(f, (0, 0), s) / (g + .15 * g[py, px].mean())[..., None]
@@ -63,10 +68,13 @@ ty, tx = np.nonzero(T >= 0); tri = T[ty, tx]; a, b, c = [uvp[idx[tri, k]] for k 
 vi = vm[idx[tri]]; X = np.einsum('ij,ijk->ik', w, V[vi]); Nn = np.einsum('ij,ijk->ik', w, N[vi]); Nn /= np.linalg.norm(Nn, axis=1)[:, None].clip(1e-9)
 def read(q, z, n, Z, I, sign):
     x, y = q.T; col = np.stack([nd.map_coordinates(I[..., k].astype(np.float32), [y, x], order=1, mode='nearest') for k in range(3)], 1); seen = z * sign > nd.map_coordinates(nd.maximum_filter(Z, 5), [y, x], order=0) - .006 - .004 / np.abs(n).clip(.2); low = nd.minimum_filter(np.where(Z < -8, 9, Z), 9); step = nd.maximum_filter(Z, 9) - low > .055; seen &= ~nd.map_coordinates(step.astype(np.uint8), [y, x], order=0).astype(bool); return col, np.where(seen, (n * sign).clip(0), 0)
-def both(qf, qb, z, n, F_, B_): cf, wf = read(qf, z, n, ZF, F_, 1); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb)
-at = lambda A: np.einsum('ij,ijk->ik', w, A[vi]); col, good = both(at(PF), at(PB), X[:, 2], Nn[:, 2], IF, IB); sure = good > .2
+def by(P3):   # beside the line down the side a skirt and a sleeve lie too close in the drawing to tell apart
+    if len(sys.argv) < ARG + 1: return np.zeros(len(P3), bool)
+    side = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[sys.argv[ARG]]; edge, side = side.get('edge', .03), side['side']; k = 1.75 / (hi[1] - lo[1]); y = (P3[:, 1] - lo[1]) * k; ys, xs = zip(*side); return (np.abs(np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k - np.interp(y, ys, xs)) < edge) & (y > ys[0] - .15) & (y < 1.12)
+def both(qf, qb, P3, n, F_, B_): z = P3[:, 2]; cf, wf = read(qf, z, n, ZF, F_, 1); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb) * ~by(P3)
+at = lambda A: np.einsum('ij,ijk->ik', w, A[vi]); col, good = both(at(PF), at(PB), X, Nn[:, 2], IF, IB); sure = good > .2
 # what neither view sees: the colour of the nearest seen place along the surface itself, so a cheek never takes the hair's in front of it
-vc, vg = both(PF, PB, V[:, 2], N[:, 2], cv2.medianBlur(IF, 17), cv2.medianBlur(IB, 17)); E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); far = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) * (1 + 2 * np.linalg.norm(N[E[:, 0]] - N[E[:, 1]], axis=1)) + 1e-6
+vc, vg = both(PF, PB, V, N[:, 2], cv2.medianBlur(IF, 17), cv2.medianBlur(IB, 17)); E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); far = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) * (1 + 2 * np.linalg.norm(N[E[:, 0]] - N[E[:, 1]], axis=1)) + 1e-6
 src = np.nonzero(vg > .4)[0]; dist, _, frm = dijkstra(coo_matrix((far, E.T), (len(V),) * 2).tocsr(), directed=False, indices=src, min_only=True, return_predecessors=True); lost = frm < 0; kin = cKDTree(V[src]).query(V[lost])[1]; frm = np.where(lost, 0, frm); frm[lost] = src[kin]; vc = vc[frm]
 col[~sure] = at(vc)[~sure]; print('read directly', round(sure.mean(), 3))
 tex = np.zeros((R, R, 3), np.uint8); tex[ty, tx] = col.clip(0, 255); hole = np.ones((R, R), bool); hole[ty, tx] = False; im = nd.distance_transform_edt(hole, return_indices=True, return_distances=False); tex = tex[im[0], im[1]]

@@ -1,29 +1,37 @@
-"""3b. For long skirts: close the slits between a skirt's thin sheets and fill what they hide.
+"""3b. Tidying a body before it is coloured, as the "mend" entry of tools/figures.json says:
 
-  python mend.py mesh.npz out.npz <from> <to> [6] [hem] [id]     heights as parts of the figure (0 feet, 1 crown); radius in cells
+  python mend.py mesh.npz sheet.png out.npz <id>
 
-Between the two heights every level is closed and filled, so a torn cloth becomes one smooth one; with a hem
-height the skirt ends there in one even line. With an id of
-tools/figures.json, its line down the side keeps the sleeves apart from the skirt. Elsewhere the shape stays. Needs numpy, scipy, scikit-image."""
+  skirt [from, to, radius]  between these heights the slits between a long skirt's thin sheets are closed and what they
+                            hide is filled, so a torn cloth becomes one smooth one
+  hem   height              the skirt ends here in one even line; below it only the legs stay
+  cut   [{x, y, back}]      within x and y, nothing stays behind the line `back` ([[height, depth], …])
+  knot  {is, near, y, deep} what the back view shows in this colour between these heights stands out from the back
+The line down the side (`side`) keeps the sleeves apart from the skirt. Lengths are metres of a figure 1.75 tall that
+stands on 0. Needs numpy, scipy, scikit-image, Pillow."""
 import sys, os, json, numpy as np
+from PIL import Image
 from scipy import ndimage as nd
 from skimage.measure import marching_cubes
-d = np.load(sys.argv[1]); V, F = d['v'].astype(float), d['f'].astype(np.int64); a, b = float(sys.argv[3]), float(sys.argv[4]); R = float((sys.argv[5:] + ['6'])[0])
-lo, hi = V.min(0), V.max(0); c = (hi[1] - lo[1]) / 480; pad = 12; o = lo - pad * c; n = np.ceil((hi - lo) / c).astype(int) + 2 * pad
-T = V[F]; pts = np.concatenate([V] + [np.einsum('ijk,j->ik', T, w) for w in ([1/3, 1/3, 1/3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5])])
-S = np.zeros(n, bool); S[tuple(np.round((pts - o) / c).astype(int).T)] = True
-lab, k = nd.label(~S); solid = lab != lab[0, 0, 0]; shell = solid & ~nd.binary_erosion(solid)
-y0, y1 = [int(round((lo[1] + t * (hi[1] - lo[1]) - o[1]) / c)) for t in (a, b)]; m = int(R) + 2
-X = np.abs((np.arange(n[0]) * c + o[0] - (lo[0] + hi[0]) / 2) * 1.75 / (hi[1] - lo[1])); Y = (np.arange(n[1]) * c + o[1] - lo[1]) * 1.75 / (hi[1] - lo[1]); body = np.ones(n[:2], bool); slit = ~body
-if len(sys.argv) > 7:
-    side = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[sys.argv[7]]['side']; ys, xs = zip(*side); line = np.interp(Y, ys, xs)[None]; body = X[:, None] < line
-    slit = (np.abs(X[:, None] - line) < 1.6 * c * 1.75 / (hi[1] - lo[1])) & (Y > ys[0] - .1) & (Y < 1.16)
-solid &= ~slit[..., None]; whole = solid.copy(); solid &= body[..., None]
-part = solid[:, y0 - m:y1 + m]; big = nd.distance_transform_edt(~part) <= R; shut = nd.distance_transform_edt(np.pad(big, 1, mode='edge'))[1:-1, 1:-1, 1:-1] > R; shut |= part
-for y in range(shut.shape[1]): shut[:, y] = nd.binary_fill_holes(shut[:, y])
-f = solid.copy(); f[:, y0:y1] = shut[:, m:m + y1 - y0] & (body & ~slit)[:, y0:y1, None]
-if len(sys.argv) > 6:   # down to the hem the skirt keeps the outline it has a little above it, below it only the legs stay
-    h = int(round((lo[1] + float(sys.argv[6]) * (hi[1] - lo[1]) - o[1]) / c)); t = h + 18; f[:, h:t] |= f[:, t:t + 1]
-    for y in range(max(h - 24, 0), h): l, k = nd.label(solid[:, y]); f[:, y] = np.isin(l, [j for j in range(1, k + 1) if (l == j).sum() > 60 and nd.binary_erosion(l == j, iterations=3).any()])
-f |= whole & ~body[..., None]
-g = nd.gaussian_filter(f.astype(np.float32), 1.); v, t, _, _ = marching_cubes(g, .5); print('cells', n.tolist(), 'filled', int(f.sum() - solid.sum()), 'mesh', v.shape, t.shape); np.savez(sys.argv[2], v=v * c + o, f=t)
+mesh, sheet, out, id_ = sys.argv[1:5]; fig = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[id_]; todo = fig['mend']
+d = np.load(mesh); V, F = d['v'].astype(float), d['f'].astype(np.int64); lo, hi = V.min(0), V.max(0); k = 1.75 / (hi[1] - lo[1]); mid = np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]); V = (V - mid) * k   # as skin.py will place it
+c = 1.75 / 480; pad = 14; o = V.min(0) - pad * c; n = np.ceil((V.max(0) - o) / c).astype(int) + pad; X, Y, Z = [np.arange(m) * c + a for m, a in zip(n, o)]
+T = V[F]; pts = np.concatenate([V] + [np.einsum('ijk,j->ik', T, w) for w in ([1/3, 1/3, 1/3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5])]); S = np.zeros(n, bool); S[tuple(np.round((pts - o) / c).astype(int).T)] = True
+lab, _ = nd.label(~S); solid = lab != lab[0, 0, 0]
+for q in todo.get('cut', []): ys, zs = zip(*q['back']); solid &= ~((np.abs(X)[:, None, None] < q['x']) & ((Y > q['y'][0]) & (Y < q['y'][1]))[None, :, None] & (Z[None, None] < np.interp(Y, ys, zs)[None, :, None]))
+f = solid.copy()
+if 'skirt' in todo:
+    a, b, R = todo['skirt']; ys, xs = zip(*fig['side']); line = np.interp(Y, ys, xs)[None]; body = np.abs(X)[:, None] < line; slit = (np.abs(np.abs(X)[:, None] - line) < 1.6 * c) & (Y > ys[0] - .1) & (Y < 1.16); solid &= ~slit[..., None]
+    y0, y1 = int((a - o[1]) / c), int((b - o[1]) / c); m = R + 2; part = (solid & body[..., None])[:, y0 - m:y1 + m]; big = nd.distance_transform_edt(~part) <= R; shut = part | (nd.distance_transform_edt(np.pad(big, 1, mode='edge'))[1:-1, 1:-1, 1:-1] > R)
+    for y in range(shut.shape[1]): shut[:, y] = nd.binary_fill_holes(shut[:, y])
+    f = solid & body[..., None]; f[:, y0:y1] = shut[:, m:m + y1 - y0] & (body & ~slit)[:, y0:y1, None]
+    if 'hem' in todo:
+        h = int(round((todo['hem'] - o[1]) / c)); f[:, h:h + 18] |= f[:, h + 18:h + 19]
+        for y in range(max(h - 24, 0), h): l, j = nd.label(solid[:, y]); f[:, y] = np.isin(l, [i for i in range(1, j + 1) if (l == i).sum() > 60 and nd.binary_erosion(l == i, iterations=3).any()])
+    f |= solid & ~body[..., None]
+if 'knot' in todo:   # the back view, laid over the same box, mirrored
+    q = todo['knot']; g = np.asarray(Image.open(sheet).convert('RGB')).astype(int)[:, -(Image.open(sheet).width // 2):]; ys, xs = np.nonzero(np.abs(g - 253).max(2) > 16); g = g[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = g.shape[:2]; m = np.abs(g / 255 - q['is']).max(2) < q['near']
+    m = nd.binary_fill_holes(nd.binary_opening(nd.binary_closing(m, iterations=5), iterations=2)); u = np.round((1 - (X - V[:, 0].min()) / np.ptp(V[:, 0])) * (w - 1)).astype(int); v = np.round((1 - Y / 1.75) * (h - 1)).astype(int); ok = ((u >= 0) & (u < w))[:, None] & ((v >= 0) & (v < h) & (Y > q['y'][0]) & (Y < q['y'][1]))[None]
+    M = m[v.clip(0, h - 1)][:, u.clip(0, w - 1)].T & ok; r = nd.distance_transform_edt(M) * c; deep = nd.gaussian_filter(q['deep'] * (1 - np.exp(-r / .018)) * M, 1.5); back = np.where(f.any(2), f.argmax(2), 0); print('knot', int(M.sum()), 'cells')
+    for x, y in zip(*np.nonzero(deep > c)): z = back[x, y]; f[x, y, max(z - int(round(deep[x, y] / c)), 1):z] |= z > 0
+v, t, _, _ = marching_cubes(nd.gaussian_filter(f.astype(np.float32), 1.), .5); print('cells', n.tolist(), 'changed', int((f != (lab != lab[0, 0, 0])).sum()), 'mesh', v.shape, t.shape); np.savez(out, v=v * c + o, f=t)
