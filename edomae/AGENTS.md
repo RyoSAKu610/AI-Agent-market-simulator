@@ -9,6 +9,7 @@ changes them.
 > **日本語要約** — 江戸前は、万華京ジパングの世界を立体の町並みで歩く別プロジェクトです（`js/solid/`、three.js）。以前の線画の地球は `?view=line` に残します。
 > 世界データと経済（`zipangu/world/`、`zipangu/js/data.js`、`zipangu/js/sim.js`）は上流として
 > 読むだけで、書き換えません。立体の画面が開けないときは、理由を出して線画への道を示します（黙って切り替えない）。
+> 住人の体のモデルだけは `figures/` に置けます（出どころと許諾を `THIRD_PARTY.md` に書く）。ほかの画像・音・動画は置きません。
 > 線画側では線画の掟（手足は2本の開いた線、定規のような直線を引かない、
 > 足は地面に着く、インクは currentColor、紙は .pp、自由なサイン波で人を動かさない、ノードは一度だけ作る）
 > を守ります。景色は史実に縛られません（空想でよい）。ただし実在の人物に言動を作らないこと、生きものを
@@ -24,6 +25,7 @@ changes them.
 | `js/solid/stage.js`, `gl.js`, `play.js`, `veil.js` | Light, sky, water, weather and lens; three.js (pinned URL); touch reactions and 和火; the gold clouds between places. |
 | `js/solid/yard.js`, `carpentry.js`, `place.js`, `places/*.js` | Merged geometry with baked shade and lamplight; houses, bridges, trees; raising a place; the eighteen plans. |
 | `js/solid/forms.js`, `sculptor.js`, `workshop.js`, `weave.js` | Pure. People, animals, rocks and pots as distance fields, turned into meshes in workers. |
+| `js/solid/figure.js`, `figfile.js`, `figures/` | Residents with a modelled body (`FIGURES` in `wardrobe.js`): `figures/<id>.fig`, a `.lite.fig` for phones and a `.webp` surface, on the same joints as the sculpted ones. If a file cannot be fetched the page says so in the console and sculpts that resident. |
 | `js/solid/folk.js`, `street.js`, `wardrobe.js` | Bodies and how they move; who is about (residents, townsfolk, animals, creatures, trades); pure data: what everybody wears. |
 | `js/main.js` | Line-art wiring: world + economy, layers, rotation, captions, URL flags, `window.__edomae`. |
 | `js/layout.js`, `js/clock.js`, `js/looks.js`, `js/news.js` | Pure logic (no DOM, no imports): ring layout, 万世時計 → τ and warm paper, residents' looks and companions, headlines and money. |
@@ -38,7 +40,7 @@ changes them.
 | `js/materials.js` | Pure. What things are made of (いぶし瓦, 漆喰, timber, stone, water …) by day and night, haze by distance, shadows, the graded sky. Shapes take a class `m-<name>`; `edomae.css` fills it from `--m-<name>`. |
 | `js/edoscape.js`, `js/edostreet.js` | The city behind the Edo street (富士, castle, roofs, back streets in parallax, 和火) and the front of it (earth road, quay, canal, boats, willows). |
 | `js/lib/` | Ports of line-art-animation (MIT, `THIRD_PARTY.md`). Same API as the original; keep the headers. |
-| `tools/` | `edomae.test.mjs` and `check.sh`. |
+| `tools/` | `edomae.test.mjs` and `check.sh`. `figure.py` (with `figures.json`, `simplify.mjs`) fits the joints to a modelled figure and writes `figures/`. |
 
 ## Non-negotiables
 
@@ -56,8 +58,10 @@ changes them.
    only names and lines that exist in the world data or that the economy produced; creatures are never caught,
    caged, leashed or harmed; 桜の森 asks no price (no money there). The two Edo places keep their quieter
    details: no 天守 on the castle, charcoal-orange 和火, kites that come down in the rain.
-4. **No graphics degradation, no binaries.** Do not simplify the drawing to win frames. No images, audio
-   or video files; everything is drawn in SVG or built in code
+4. **No graphics degradation; binaries only in `figures/`.** Do not simplify the drawing to win frames. The one kind of
+   binary allowed is a resident's modelled body in `figures/` (written by `tools/figure.py`, at most 700 KB for the
+   `.fig`, 300 KB for each of the other two), with its source and licence in `THIRD_PARTY.md` and a credit on the page
+   when the maker asks for one. No other images, audio or video files; everything else is drawn in SVG or built in code
    (`js/solid/`: geometry, grain and leaves are all made at run time). three.js is the one library, pinned by version
    from jsDelivr; add no others. Phones get the light picture (`lite`): coarser meshes, fewer passers-by and no lens.
 5. **Things to touch.** The scene answers a tap by moving, and the caption says one line about it. Make them with

@@ -52,6 +52,8 @@ forms.js     pure. FORMS.person|beast|bird|fish|dogu|… (options) → { pos, no
 workshop.js  openWorkshop(count), make(kind, options) → promise of the same, cut in a worker and made once; progress() → [done, asked]
 wardrobe.js  pure. WEAR[residentId], TOWN[placeId], BEAST[name], CREATURE[creatureId], STREET[placeId]
 folk.js      shape(kind, options) → geometry; Person / Beast / Bird / Fish / Wings (geo, options) → .root, .pose(…), .lamp(l), .fade, .drop()
+figfile.js   pure. readFigure(bytes) → { id, bones, rest, pos, nor, uv, bone, wt, idx } (figures/*.fig, unzipped; written by tools/figure.py)
+figure.js    figure(id, lite) → promise of { geo, map, bones, rest }, fetched once; Figure(that, options): a Person with a modelled body
 yard.js      Yard: box, tube, turn, sheet, crown, lamp, mover(x, y, z, build, move(o, t, env)) …; high(x, z), lampAt(x, y, z), lamps, trees, waters
 place.js     raise(plan, stage, { W, sekki, lite, seed, info, pause }) → { group, y, enter(), leave(), frame(t, dt, { tau, near }), drop() }
 stage.js     openStage(host, { lite }) → { scene, camera, hour(tau, sekki, rain), light(x, moving), weather(x, kinds), use(waters), draw(), size(w, h), ratio, setRatio }

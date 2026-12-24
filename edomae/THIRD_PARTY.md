@@ -2,7 +2,19 @@
 
 The 3D view loads **three.js** 0.187.0 (Copyright © 2010–2026 three.js authors, MIT License —
 https://github.com/mrdoob/three.js/blob/dev/LICENSE) from jsDelivr by exact version; no copy is kept here.
-Its models, textures and scenes are all made by the code in `js/solid/`.
+Its scenes, and every model and texture except those below, are made by the code in `js/solid/`.
+
+## Modelled residents (`figures/`)
+
+| Files | Made with | Changed here |
+| --- | --- | --- |
+| `hakuuchi.fig`, `hakuuchi.lite.fig`, `hakuuchi.webp` | Generated with Meshy (https://www.meshy.ai) from a written description | Joints and weights, face shading, fewer triangles, smaller texture (`tools/figure.py`) |
+
+Meshy gives assets made on its free plan under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) and leaves
+those made on a paid plan to their maker. These were made through a reseller, so the stricter reading is followed: the
+credit stands here and on the page.
+
+## Code
 
 `js/lib/ink.js`, `js/lib/gait.js`, `js/lib/motion.js` and `js/lib/daynight.js` are
 plain-JavaScript ports (types stripped, same API) of `lib/ink.ts`, `lib/gait.ts`,

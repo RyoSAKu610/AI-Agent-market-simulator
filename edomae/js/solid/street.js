@@ -5,7 +5,8 @@
 
 import { T, clamp, lerp, smooth, rng } from './yard.js';
 import { shape, Person, Beast, Bird, Fish, Wings } from './folk.js';
-import { WEAR, TOWN, BEAST, CREATURE, STREET } from './wardrobe.js';
+import { figure, Figure } from './figure.js';
+import { FIGURES, WEAR, TOWN, BEAST, CREATURE, STREET } from './wardrobe.js';
 import { gait } from '../lib/gait.js';
 import { arcDelta, hash01 } from '../layout.js';
 import { moneyOf, goodsOf, amountText, currencyFor, headline, pickHeadline, sheetOf } from '../news.js';
@@ -37,17 +38,19 @@ const coinGeo = new T.CylinderGeometry(0.03, 0.03, 0.007, 18), goldMat = new T.M
 export function createStreet({ stage, layout, W, lite, feed, words }) {
     const L = layout.total, Q = lite ? { q: 2.1 } : { q: 1.35 }, scene = stage.scene, group = new T.Group(), weather = { rain: 0, wet: 0 }; let cur = null, residents = null, count = 0; group.visible = false; scene.add(group);
     const people = new Map();                               // resident (or the second of a pair) → its body here
-    const wearOf = q => { const w = WEAR[q.look.id] || WEAR[q.id] || WEAR.kita; return { ...w, ...Q, build: clamp(q.look.build || 1, 0.84, 1.24), seed: 1 + Math.floor(hash01(q.look.id || q.id, 'cut') * 9) }; };
+    const wearOf = q => { const w = WEAR[q.look.id] || WEAR[q.id] || WEAR.kita; return { ...w, ...Q, figure: FIGURES.has(q.look.id || q.id) ? q.look.id || q.id : undefined, build: clamp(q.look.build || 1, 0.84, 1.24), seed: 1 + Math.floor(hash01(q.look.id || q.id, 'cut') * 9) }; };
     const ground = (x, z) => (cur ? cur.pl.y.high(x, z) : 0);
     /** nobody wades: how far forward (z) the ground stays dry at x, smoothed so a walker skirts the water */
     function banks() { const n = Math.ceil(cur.half * 4) * 2 + 9, raw = [], c = (n - 1) / 2; for (let i = 0; i < n; i++) { let z = -1.2; while (z < 3.7 && ground((i - c) / 4, z + 0.1) > -0.1) z += 0.1; raw.push(z); } const low = raw.map((_, i) => Math.min(...raw.slice(Math.max(0, i - 3), i + 4))); return { c, z: low.map((_, i) => { const q = low.slice(Math.max(0, i - 4), i + 5); return q.reduce((a, b) => a + b) / q.length; }) }; }
     const foot = (x, z) => { const b = cur.bank, u = clamp(x * 4 + b.c, 0, b.z.length - 1.001), i = Math.floor(u), lim = lerp(b.z[i], b.z[i + 1], u - i); return z < lim - 0.35 ? z : lim - 0.35 - 0.3 * clamp(3.2 - z, 0, 2.4) / 2.4; };
     const xOf = s => arcDelta(cur.entry.mid, s, L) / UNIT;
 
+    /** the modelled body where there is one; if it cannot be fetched, say so and sculpt */
+    const body = wear => { const cut = () => shape(wear.form || 'person', { ...wear, figure: undefined }); return wear.figure ? figure(wear.figure, lite).catch(e => { console.error(`江戸前: ${wear.figure} のモデルを読めませんでした。彫刻の体で代えます`, e); return cut(); }) : cut(); };
     /** a body on its way: sculpted in the workshop, then set on the street */
     function embody(wear, size, blobs = 0.62) {
         const o = { b: null, size, yaw: 0, x: 0, z: 1, y: 0, fade: 0, lampT: 0, gone: false, blob: blob(blobs * size, blobs * 0.8 * size), umb: null }; group.add(o.blob); o.blob.visible = false; count++;
-        shape(wear.form || 'person', wear).then(g => { count--; if (o.gone) return; o.b = new Person(g, wear); o.b.root.scale.setScalar(size); if (lite) o.b.mesh.castShadow = false; group.add(o.b.root); }, e => { count--; console.error('江戸前: 人の形を作れませんでした', e); }); return o;
+        body(wear).then(g => { count--; if (o.gone) return; o.b = g.rest ? new Figure(g, wear) : new Person(g, wear); o.b.root.scale.setScalar(size); if (lite) o.b.mesh.castShadow = false; group.add(o.b.root); }, e => { count--; console.error('江戸前: 人の形を作れませんでした', e); }); return o;
     }
     const unbody = o => { o.gone = true; o.b?.drop(); o.blob.removeFromParent(); o.blob.material.dispose(); o.umb?.removeFromParent(); };
     function settle(o, x, z, yaw, dt, fade = 1) { z = foot(x, z);

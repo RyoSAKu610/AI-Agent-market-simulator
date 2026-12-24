@@ -1,7 +1,7 @@
 // 江戸前 Edomae: the pure logic behind the 3D streets and the line-art globe.
 // Run: node edomae/tools/edomae.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 // As in visuals.test.mjs, load browser modules as data: URLs (they import nothing).
 const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 // paths are from the repository root: edomae/ reads the world and the economy from zipangu/ (upstream, read-only)
@@ -381,6 +381,20 @@ assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is determinist
     const measure = (kind, o) => { const g = FM.FORMS[kind](o), n = g.pos.length / 3; let lo = 9, hi = -9; const on = new Map(); for (let i = 0; i < n; i++) { lo = Math.min(lo, g.pos[i * 3 + 1]); hi = Math.max(hi, g.pos[i * 3 + 1]); let sum = 0; for (let k = 0; k < 4; k++) { const w = g.wt[i * 4 + k]; sum += w; if (w > 0.3) on.set(g.bone[i * 4 + k], (on.get(g.bone[i * 4 + k]) || 0) + 1); } assert.ok(Math.abs(sum - 1) < 0.02, `${kind}: weights add up (${sum})`); } for (const k of ['pos', 'nor', 'col']) assert.ok(g[k].every(Number.isFinite), `${kind}.${k} is finite`); assert.ok(g.idx.every(i => i < n)); return { lo, hi, on, n }; };
     for (const id of ['hakuuchi', 'yaji_kita', 'pixel', 'kitsune']) { const m = measure('person', { ...WD.WEAR[id], q: 3 }); assert.ok(m.lo > -0.05 && m.lo < 0.05, `${id} stands on the ground (${m.lo.toFixed(3)})`); assert.ok(m.hi > 1.5 && m.hi < 2.6, `${id} is ${m.hi.toFixed(2)} m to the top`); for (const [name, b] of Object.entries(FM.BONE)) assert.ok(m.on.get(b) > 5, `${id}: the ${name} has a body`); }
     for (const k of ['cat', 'crane', 'koi']) { const [kind, o] = WD.BEAST[k], m = measure(kind, { ...o, q: 2 }); assert.ok(m.n > 100 && m.hi > m.lo, k); }
+
+    // modelled bodies: the files are there and light enough, stand on the resident's joints, and are credited
+    const { readFigure } = await load('edomae/js/solid/figfile.js'), { gunzipSync } = await import('node:zlib'), bin = f => readFileSync(new URL('../figures/' + f, import.meta.url)), third = text('../THIRD_PARTY.md'), page = text('../index.html');
+    assert.deepEqual(readdirSync(new URL('../figures/', import.meta.url)).sort(), [...WD.FIGURES].flatMap(id => [`${id}.fig`, `${id}.lite.fig`, `${id}.webp`]).sort(), 'figures/ holds the modelled residents and nothing else');
+    for (const id of WD.FIGURES) {
+        assert.ok(WD.WEAR[id], `${id} is a resident`); assert.ok(third.includes(`\`${id}.fig\``), `${id}: source and licence`); const web = bin(`${id}.webp`); assert.equal(web.toString('latin1', 8, 12), 'WEBP'); assert.ok(web.length < 3e5, `${id}: texture ${web.length} B`);
+        for (const [name, most, tris] of [[id, 7e5, 40000], [`${id}.lite`, 3e5, 12500]]) {
+            const zip = bin(`${name}.fig`), f = readFigure(gunzipSync(zip)), n = f.pos.length / 3; assert.equal(f.id, id); assert.ok(zip.length < most, `${name}: ${zip.length} B`); assert.ok(f.idx.length / 3 <= tris, name); assert.ok(f.idx.every(i => i < n), `${name}: corners`);
+            assert.ok([15, 17].includes(f.bones.length), name); f.bones.forEach((b, i) => assert.ok(i ? b[3] >= 0 && b[3] < i : b[3] === -1, `${name}: joint ${i} hangs on ${b[3]}`));
+            let lo = 9, hi = -9; const on = new Set(); for (let i = 0; i < n; i++) { lo = Math.min(lo, f.pos[i * 3 + 1]); hi = Math.max(hi, f.pos[i * 3 + 1]); let sum = 0; for (let k = 0; k < 4; k++) { sum += f.wt[i * 4 + k]; if (f.wt[i * 4 + k] > 128) on.add(f.bone[i * 4 + k]); } assert.equal(sum, 255, `${name}: weights`); }
+            assert.ok(Math.abs(lo) < 0.02 && hi > 1.1 && hi < 2.6, `${name} stands ${hi.toFixed(2)} m tall from ${lo.toFixed(3)}`); assert.equal(on.size, f.bones.length, `${name}: skin on every joint`);
+        }
+    }
+    if (/Meshy/.test(third)) assert.match(page, /class="credit"[^\n]*Generated with Meshy/); assert.throws(() => readFigure(new Uint8Array([2, 0, 0, 0, 123, 125])), /unknown format/);
 
     // the page: eighteen plans, one library at a fixed version, and a failure that is told, not hidden
     const app = text('solid/app.js'), plans = [...app.split('const PLANS = {')[1].split('}')[0].matchAll(/(\w+): '(\w+)'/g)]; assert.deepEqual(new Set(plans.map(m => m[1])), new Set(places), 'a plan for every place');

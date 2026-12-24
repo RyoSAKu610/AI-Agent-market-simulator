@@ -3,6 +3,8 @@
 // ../looks.js; this only says how that person is cut and dressed in the round.
 // hold: how the prop is carried · sig: the gesture they are known for (folk.js SIGNS)
 
+/** residents with a modelled body: figures/<id>.fig, <id>.lite.fig, <id>.webp (see ../../THIRD_PARTY.md) */
+export const FIGURES = new Set(['hakuuchi']);
 export const WEAR = {
     dogu: { form: 'dogu', walk: true, sig: 'sing' },
     oracle: { garment: 'robe', main: '#2f4a7c', sub: '#c9a23a', trim: '#c9a23a', pattern: 'stars', hat: 'eboshi', style: 'tied', prop: 'scroll', sig: 'sky' },

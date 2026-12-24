@@ -163,6 +163,8 @@ main { width: min(1180px, 100%); display: flex; flex-direction: column; align-it
 .views { margin: 0; font-size: 12px; } .views a { color: var(--page-ink); opacity: .75; } .views a[hidden] { display: none; } .views span { opacity: .7; }
 .places { width: 100%; display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: thin; position: relative; flex: none; }
 .places[hidden] { display: none; }
+.credit { margin: 2px 0 0; width: min(1180px, 100%); font-size: 10px; line-height: 1.4; text-align: right; opacity: .7; flex: none; } .credit a { color: inherit; }
+html:not([data-view="solid"]) .credit { display: none; }
 .places a { flex: none; padding: 7px 12px; min-height: 34px; border-radius: 17px; border: 1px solid rgba(42, 38, 34, .28); color: var(--page-ink); text-decoration: none; font-size: 13px; line-height: 1.4; white-space: nowrap; }
 .places small { margin-left: 5px; font-size: 11px; color: #9a3324; } .places a[aria-current] small { color: #ffe2c4; } .places small:empty { display: none; }
 .places a:hover { background: rgba(42, 38, 34, .07); } .places a[aria-current] { background: #8a2a1c; border-color: #8a2a1c; color: #fff8ea; font-weight: 600; }
