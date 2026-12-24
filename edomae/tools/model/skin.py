@@ -75,7 +75,10 @@ FIG = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(o
 def by(P3):   # beside the line down the side a skirt and a sleeve lie too close in the drawing to tell apart
     if 'side' not in FIG: return np.zeros(len(P3), bool)
     k = 1.75 / (hi[1] - lo[1]); y = (P3[:, 1] - lo[1]) * k; ys, xs = zip(*FIG['side']); return (np.abs(np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k - np.interp(y, ys, xs)) < FIG.get('edge', .03)) & (y > ys[0] - .15) & (y < 1.12)
-def both(qf, qb, P3, n, F_, B_): z = P3[:, 2]; cf, wf = read(qf, z, n, ZF, F_, 1); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb) * ~by(P3)
+def flat(P3, n):   # "flat" [from, to, half-width, z]: a face under a fringe takes the front view as it is, whatever way a spot looks
+    if 'flat' not in FIG: return np.zeros(len(P3), bool)
+    k = 1.75 / (hi[1] - lo[1]); a, b, r, z = FIG['flat']; y = (P3[:, 1] - lo[1]) * k; return (y > a) & (y < b) & (np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k < r) & ((P3[:, 2] - (lo[2] + hi[2]) / 2) * k > z)
+def both(qf, qb, P3, n, F_, B_): z = P3[:, 2]; cf, wf = read(qf, z, n, ZF, F_, 1); wf = np.where(flat(P3, n), 1, wf); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb) * ~by(P3)
 at = lambda A: np.einsum('ij,ijk->ik', w, A[vi]); col, good = both(at(PF), at(PB), X, Nn[:, 2], IF, IB); sure = good > .2
 # what neither view sees: the colour of the nearest seen place along the surface itself, so a cheek never takes the hair's in front of it
 vc, vg = both(PF, PB, V, N[:, 2], cv2.medianBlur(IF, 17), cv2.medianBlur(IB, 17)); E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); far = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) * (1 + 2 * np.linalg.norm(N[E[:, 0]] - N[E[:, 1]], axis=1)) + 1e-6

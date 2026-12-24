@@ -5,10 +5,11 @@
 万華京ジパングの十八の時片を、立体の町並みで歩く別プロジェクトです。左右にドラッグすると通りを歩き、町の端まで行くと
 金の源氏雲がかかって、となりの時片へ移ります。上下キーやつまむ操作で、人の顔が見えるところまで寄れます。
 
-- **十八の町** — 江戸の橋と堀、縄文の森、平安の都、明治の煉瓦街、昭和の空中住居、竜宮の海の底、月の都。家も木も人も、画像や
-  外部モデルを使わず、すべてコードで形を作っています。光と影、水の映り込み、瓦や布の質感つきです。
+- **十八の町** — 江戸の橋と堀、縄文の森、平安の都、明治の煉瓦街、昭和の空中住居、竜宮の海の底、月の都。家も木も生きものも、画像や
+  外部モデルを使わず、コードで形を作っています。光と影、水の映り込み、瓦や布の質感つきです。
 - **季節と天気** — 二十四節気が進むと、梅、桜、新緑、盛夏、紅葉、冬枯れ、雪と、木々も屋根も空気も変わります。雨の日は傘をさします。
-- **三十二人の住人** — 体つきも着物も持ちものもひとりずつ違います。商い、考え、旅に出るのは `zipangu/` の自律経済のとおりです。
+- **三十二人の住人** — 体つきも着物も持ちものもひとりずつ違います。ハクウチ、十兵衛、喜助、半七、セージ、リラ、
+  ゴールドジャック、ネゴ、カネの九人は、立体モデルの体です（作り方と出どころは `THIRD_PARTY.md`）。商い、考え、旅に出るのは `zipangu/` の自律経済のとおりです。
   下の時片の列には、いま住人が何人いるかが出ます。ふれると返事やねがいを話します。
 - **住人どうしの掛け合い** — 行きあうと歩み寄り、縦書きの吹き出しで話しだします。縁のある163組に、ふたりだけのやりとりがあります。
   ひとりにふれ、続けて近くのひとりにふれると、引き合わせられます。せりふは架空の住人のための創作です。
@@ -63,11 +64,12 @@
 A separate spin-off: walk the eighteen time-slices of Kaleidoscope Zipangu as streets in 3D. Drag to stroll; at the end of a
 place the gold clouds of a folding screen close and open again on the next. Pinch, or use the up and down keys, to come close.
 
-- **Eighteen towns**, built entirely in code (no images or imported models): bridges and canals of Edo, a Jōmon wood, a Heian
+- **Eighteen towns**, houses, trees and creatures built in code (no images or imported models): bridges and canals of Edo, a Jōmon wood, a Heian
   capital, Meiji brick, Shōwa capsule towers, the sea floor of the Dragon Palace, the Moon.
 - **Seasons and weather** follow the twenty-four solar terms: plum, cherry, fresh green, high summer, maple, bare branches, snow.
 - **Thirty-two residents**, each with their own build, clothes and burden, moved by `zipangu/`'s autonomous economy. The row of
-  places shows how many are in each just now. They stop and talk (in Japanese); tap one and then another to bring them together.
+  places shows how many are in each just now. Nine of them (Hakuuchi, Jubei, Kisuke, Hanshichi, Sage, Lira,
+  Goldjack, Nego, Kane) have modelled bodies; `THIRD_PARTY.md` says how they were made. They stop and talk (in Japanese); tap one and then another to bring them together.
 - **Money changes hands** with the keepers, at the economy's real amounts. The cherry forest asks no price.
 - **Things answer a touch**: trees let go of petals or leaves, water rings and a fish leaps, lanterns throw sparks, houses tell
   you about their quarter. On nights in the river season Edo has charcoal-orange fireworks.

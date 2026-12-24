@@ -5,7 +5,10 @@
   skirt [from, to, radius]  between these heights the slits between a long skirt's thin sheets are closed and what they
                             hide is filled, so a torn cloth becomes one smooth one
   hem   height              the skirt ends here in one even line; below it only the legs stay
-  cut   [{x, y, back}]      within x and y, nothing stays behind the line `back` ([[height, depth], …])
+  thin  [from, to, z, t]    between these heights and in front of z, what is thinner than t from top to bottom goes
+                            (a headscarf's edge that came out as the peak of a cap)
+  cut   [{x, y, back, front}] within x and y, nothing stays behind the line `back` or before `front` ([[height, depth], …])
+                            (`round`: how fast `front` falls back to the sides)
   knot  {is, near, y, deep} what the back view shows in this colour between these heights stands out from the back
 The line down the side (`side`) keeps the sleeves apart from the skirt. Lengths are metres of a figure 1.75 tall that
 stands on 0. Needs numpy, scipy, scikit-image, Pillow."""
@@ -18,7 +21,12 @@ d = np.load(mesh); V, F = d['v'].astype(float), d['f'].astype(np.int64); lo, hi 
 c = 1.75 / 480; pad = 14; o = V.min(0) - pad * c; n = np.ceil((V.max(0) - o) / c).astype(int) + pad; X, Y, Z = [np.arange(m) * c + a for m, a in zip(n, o)]
 T = V[F]; pts = np.concatenate([V] + [np.einsum('ijk,j->ik', T, w) for w in ([1/3, 1/3, 1/3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5])]); S = np.zeros(n, bool); S[tuple(np.round((pts - o) / c).astype(int).T)] = True
 lab, _ = nd.label(~S); solid = lab != lab[0, 0, 0]
-for q in todo.get('cut', []): ys, zs = zip(*q['back']); solid &= ~((np.abs(X)[:, None, None] < q['x']) & ((Y > q['y'][0]) & (Y < q['y'][1]))[None, :, None] & (Z[None, None] < np.interp(Y, ys, zs)[None, :, None]))
+if 'thin' in todo:
+    a, b, z, t = todo['thin']; m = int(t / c); run = nd.binary_opening(np.pad(solid, ((0, 0), (m, m), (0, 0))), np.ones((1, m, 1), bool))[:, m:-m]; solid &= run | ~(((Y > a) & (Y < b))[None, :, None] & (Z > z)[None, None])
+for q in todo.get('cut', []):
+    at = (np.abs(X)[:, None, None] < q['x']) & ((Y > q['y'][0]) & (Y < q['y'][1]))[None, :, None]; line = lambda l: np.interp(Y, *zip(*l))[None, :, None]
+    if 'back' in q: solid &= ~(at & (Z[None, None] < line(q['back'])))
+    if 'front' in q: solid &= ~(at & (Z[None, None] > line(q['front']) - q.get('round', 0) * X[:, None, None] ** 2))
 f = solid.copy()
 if 'skirt' in todo:
     a, b, R = todo['skirt']; ys, xs = zip(*fig['side']); line = np.interp(Y, ys, xs)[None]; body = np.abs(X)[:, None] < line; slit = (np.abs(np.abs(X)[:, None] - line) < 1.6 * c) & (Y > ys[0] - .1) & (Y < 1.16); solid &= ~slit[..., None]
