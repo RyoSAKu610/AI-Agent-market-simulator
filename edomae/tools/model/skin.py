@@ -67,10 +67,14 @@ for i, t in enumerate(uvp[idx]): cv2.fillConvexPoly(T, np.round(t).astype(np.int
 ty, tx = np.nonzero(T >= 0); tri = T[ty, tx]; a, b, c = [uvp[idx[tri, k]] for k in range(3)]; p = np.c_[tx, ty]; den = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); den = np.where(np.abs(den) < 1e-9, 1e-9, den); w0 = ((b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])) / den; w1 = ((c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])) / den; w = np.clip(np.c_[w0, w1, 1 - w0 - w1], 0, 1); w /= w.sum(1, keepdims=True)
 vi = vm[idx[tri]]; X = np.einsum('ij,ijk->ik', w, V[vi]); Nn = np.einsum('ij,ijk->ik', w, N[vi]); Nn /= np.linalg.norm(Nn, axis=1)[:, None].clip(1e-9)
 def read(q, z, n, Z, I, sign):
-    x, y = q.T; col = np.stack([nd.map_coordinates(I[..., k].astype(np.float32), [y, x], order=1, mode='nearest') for k in range(3)], 1); seen = z * sign > nd.map_coordinates(nd.maximum_filter(Z, 5), [y, x], order=0) - .006 - .004 / np.abs(n).clip(.2); low = nd.minimum_filter(np.where(Z < -8, 9, Z), 9); step = nd.maximum_filter(Z, 9) - low > .055; seen &= ~nd.map_coordinates(step.astype(np.uint8), [y, x], order=0).astype(bool); return col, np.where(seen, (n * sign).clip(0), 0)
+    x, y = q.T; col = np.stack([nd.map_coordinates(I[..., k].astype(np.float32), [y, x], order=1, mode='nearest') for k in range(3)], 1); seen = z * sign > nd.map_coordinates(nd.maximum_filter(Z, 5), [y, x], order=0) - .006 - .004 / np.abs(n).clip(.2)
+    ledge = lambda r: nd.maximum_filter(Z, r) - nd.minimum_filter(np.where(Z < -8, 9, Z), r) > .055; step = ledge(9)   # beside a step in depth the drawing may show the other side
+    if 'jaw' in FIG: a, b, r = FIG['jaw']; h = 1.75 - (np.arange(len(Z)) - PAD) / K * 1.75 / (hi[1] - lo[1]); step |= ledge(r) & ((h > a) & (h < b))[:, None]   # a wider berth where hair frames the jaw
+    seen &= ~nd.map_coordinates(step.astype(np.uint8), [y, x], order=0).astype(bool); return col, np.where(seen, (n * sign).clip(0), 0)
+FIG = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[sys.argv[ARG]] if len(sys.argv) > ARG else {}
 def by(P3):   # beside the line down the side a skirt and a sleeve lie too close in the drawing to tell apart
-    if len(sys.argv) < ARG + 1: return np.zeros(len(P3), bool)
-    side = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[sys.argv[ARG]]; edge, side = side.get('edge', .03), side['side']; k = 1.75 / (hi[1] - lo[1]); y = (P3[:, 1] - lo[1]) * k; ys, xs = zip(*side); return (np.abs(np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k - np.interp(y, ys, xs)) < edge) & (y > ys[0] - .15) & (y < 1.12)
+    if 'side' not in FIG: return np.zeros(len(P3), bool)
+    k = 1.75 / (hi[1] - lo[1]); y = (P3[:, 1] - lo[1]) * k; ys, xs = zip(*FIG['side']); return (np.abs(np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k - np.interp(y, ys, xs)) < FIG.get('edge', .03)) & (y > ys[0] - .15) & (y < 1.12)
 def both(qf, qb, P3, n, F_, B_): z = P3[:, 2]; cf, wf = read(qf, z, n, ZF, F_, 1); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb) * ~by(P3)
 at = lambda A: np.einsum('ij,ijk->ik', w, A[vi]); col, good = both(at(PF), at(PB), X, Nn[:, 2], IF, IB); sure = good > .2
 # what neither view sees: the colour of the nearest seen place along the surface itself, so a cheek never takes the hair's in front of it
