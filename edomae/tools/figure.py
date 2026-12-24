@@ -42,7 +42,7 @@ def weights(P, C, I, s):
     neck = J['head'][1] - .03; collar = pale & (y < neck + .055) & (z > -.12) & (ax < .12)
     head = np.where(collar, 0, ease(neck - .03, neck + .03, y)); head = np.where(dark & (y > neck - .04) & ~blue, 1, head)
     chest = ease(J['chest'][1] - .16, J['chest'][1] + .04, y); hem = s['split']; thigh = ease(J['leg'][1] + .06, hem + .04, y); k, a = J['shin'][1], J['foot'][1]
-    shin = ease(k + .07, k - .06, y); foot = ease(a + .06, a, y); half = ease(-s['wide'], s['wide'], x) if s.get('wide') else np.where(y < hem, left * 1., ease(-.075, .075, x)); leg = (1 - chest) * thigh
+    shin = ease(k + .07, k - .06, y); foot = ease(a + .06, a, y); wide = s.get('wide', .075); half = np.where(y < hem, left * 1., ease(-wide, wide, x)); leg = (1 - chest) * thigh
     for i, side in ((9, 1 - half), (12, half)): add(i, leg * side * (1 - shin)); add(i + 1, leg * side * shin * (1 - foot)); add(i + 2, leg * side * shin * foot)
     add(0, (1 - chest) * (1 - thigh)); add(1, chest * (1 - head)); add(2, chest * head)
     # an arm is what lies outside the line down the side of the body; blue cloth near it is the skirt
