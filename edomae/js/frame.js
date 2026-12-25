@@ -13,7 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TALLEST = 178;          // a two-storey Edo front with its roof and yagura, in scene units
 
 export function frameFor(cw, ch, { hudPx = 64 } = {}) {
-    cw = Math.max(200, cw); ch = Math.max(160, ch);
+    cw = Math.max(200, Number(cw) || 0); ch = Math.max(160, Number(ch) || 0);
     const portrait = ch > cw * 1.05;
     let ppu;
     if (portrait) ppu = clamp(cw / 180, 1.6, 2.4);         // a phone: close in, people about 100 px tall

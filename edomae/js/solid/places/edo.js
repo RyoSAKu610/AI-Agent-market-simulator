@@ -1,6 +1,6 @@
 // 江戸前期「算額とからくり」 と 江戸後期「雷電泰平」
 import * as C from '../carpentry.js';
-import { SK, dye, lit, skin, lerp, smooth, fbm } from '../yard.js';
+import { SK, dye, lit, skin, fbm } from '../yard.js';
 
 const soil = (x, z) => 0.05 * (fbm(x * 1.1 + 40, z * 1.1 + 40, 3) - 0.5);
 

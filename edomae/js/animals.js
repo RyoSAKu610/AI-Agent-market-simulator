@@ -14,7 +14,6 @@ import { spring, clamp, lerp, smooth, ease, minJerk } from './lib/motion.js';
 import { toRGB, rgb, mix } from './lib/daynight.js';
 import { SP, oval } from './kit.js';
 
-const RAD = Math.PI / 180;
 const L2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 
 // ------------------------------------------------------------------ the four-legged solver
@@ -130,7 +129,7 @@ export function createBeast(parent, { kind = 'horse', colour = '#8a5a3c', load =
     const ear = pen(body, SP * 1.1);
     const mane = ox ? null : pen(body, SP * 0.7);
     const sw = spring(10, 1.6), graze = spring(3, 2.4);
-    let phase = 0, swT = 2, swK = 0, gr = 0, grT = 4, lastInk = -1;
+    let phase = 0, swT = 2, gr = 0, grT = 4, lastInk = -1;
     return {
         g, q, speed: q.speed * scale, scale, s: 0, dir: 1,
         update(dt, t, P, { go, wind = 0 }) {
@@ -182,7 +181,7 @@ const CAT = {
     wash:    { R: [3.4, -3], S: [-2.4, -11], M: [2.6, -9], H: [-3, -13.8], hr: 26, ear: 1, T1: [10, 0.4], T2: [12.4, -2.6], F: [-3.4, -10], B: [4, 0] }
 };
 const lerpPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? L2(a[k], b[k], t) : lerp(a[k], b[k], t); return o; };
-const WAKE = [['sit', 0.8], ['yawn', 0.9], ['sit', 0.5], ['stretch', 1.4], ['sit', 0.6], ['wash', 0.5], ['sit', 0.4], ['wash', 0.5], ['sit', 1.2], ['curl', 1.2]];
+const WAKE = /** @type {[string, number][]} */ ([['sit', 0.8], ['yawn', 0.9], ['sit', 0.5], ['stretch', 1.4], ['sit', 0.6], ['wash', 0.5], ['sit', 0.4], ['wash', 0.5], ['sit', 1.2], ['curl', 1.2]]);
 const WAKE_T = WAKE.reduce((a, s) => a + s[1], 0);
 
 export function createCat(parent, glowParent, { colour = '#ece6d8', patch = '#d08a4a', collar = '#b3412d', scale = 0.62 } = {}) {
@@ -261,7 +260,6 @@ export function createFlock(parent, { n = 5, span = [0, 60], perch = null, hen =
         return { bg, bodyN, capN, wing, legs, k, x: lerp(span[0], span[1], rnd()), y: 0, home: lerp(span[0], span[1], rnd()), face: rnd() < 0.5 ? -1 : 1,
             state: 'ground', t: rnd() * 2, hopT: -1, hx0: 0, hx1: 0, peck: 0, fly: 0, fx0: 0, fy0: 0, fx1: 0, fy1: 0, wait: 0 };
     });
-    let flushT = 0;
     const flock = {
         g, birds,
         flush() {
@@ -271,7 +269,6 @@ export function createFlock(parent, { n = 5, span = [0, 60], perch = null, hen =
                 b.fx1 = perch ? lerp(perch.x0, perch.x1, rnd()) : b.x + (rnd() - 0.5) * 30; b.fy1 = perch ? perch.y : -60 - rnd() * 20;
                 b.face = b.fx1 > b.x ? 1 : -1; b.wait = 3 + rnd() * 4;
             }
-            flushT = 4;
         },
         // near: is anyone walking within reach of x (flock space)?
         update(dt, t, P, near) {

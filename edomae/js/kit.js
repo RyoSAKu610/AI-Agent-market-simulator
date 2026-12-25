@@ -217,7 +217,7 @@ export function noren(g, x0, x1, y, len, panels, label, { colour = '#34507a', op
 }
 
 /** Chōchin lantern on a hook: swings, glows at night with its own threshold. */
-export function chochin(g, gl, x, y, rnd, { r = 6.4, h = 15, label = '', red = false, thr } = {}) {
+export function chochin(g, gl, x, y, rnd, { r = 6.4, h = 15, label = '', red = false, thr } = /** @type {any} */ ({})) {
     const grp = G(g);
     const body = el('path', { d: `M${f(-r * 0.75)} 4 Q${f(-r * 1.18)} ${f(4 + h / 2)} ${f(-r * 0.75)} ${f(4 + h)} L${f(r * 0.75)} ${f(4 + h)} Q${f(r * 1.18)} ${f(4 + h / 2)} ${f(r * 0.75)} 4Z`, fill: PAPER, stroke: 'currentColor', 'stroke-width': SP * 0.8 }, grp);
     const ribs = [];
@@ -246,7 +246,7 @@ export function chochin(g, gl, x, y, rnd, { r = 6.4, h = 15, label = '', red = f
 }
 
 /** A lamp on a post (gas lamp, andon, station lamp): a pane that lights, a cone of light. */
-export function lamp(g, gl, x, top, rnd, { kind = 'gas', thr, tint = '#fff1c9' } = {}) {
+export function lamp(g, gl, x, top, rnd, { kind = 'gas', thr, tint = '#fff1c9' } = /** @type {any} */ ({})) {
     const grp = G(g);
     let node;
     if (kind === 'gas') {
@@ -353,7 +353,7 @@ export function cedar(g, x, h, rnd) {
     const L = [], Rr = [], inner = [], n = 13;
     for (let i = 0; i <= n; i++) {
         const v = i / n, y = -h * (0.26 + 0.7 * v), w = h * 0.105 * Math.pow(1 - v, 0.72) + 1.2;
-        for (const [side, arr] of [[-1, L], [1, Rr]]) { const k = w * rnd(0.82, 1.15); arr.push([x + side * k, y + 3.4, x + side * k * 0.6, y - 2.6]); }
+        for (const [side, arr] of /** @type {[number, any[]][]} */ ([[-1, L], [1, Rr]])) { const k = w * rnd(0.82, 1.15); arr.push([x + side * k, y + 3.4, x + side * k * 0.6, y - 2.6]); }
         if (i < n) for (let k = 0; k < 3; k++) { const a = rnd(-0.62, 0.62) * w; inner.push(`M${f(x + a - 3)} ${f(y + rnd(-3, 2))} q3 -2.6 6.4 0.8`); }
     }
     const up = L.map(p => `L${f(p[0])} ${f(p[1])} Q${f(p[2])} ${f(p[1] - 1)} ${f(p[2])} ${f(p[3])}`).join(' ');

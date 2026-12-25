@@ -76,7 +76,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
             for (const p of parts) { p.n.setAttribute('transform', `translate(${f(x + Math.cos(p.a) * r * p.k * Math.sqrt(u))} ${f(y + Math.sin(p.a) * r * 0.6 * p.k * Math.sqrt(u) - up * u + 40 * u * u)}) rotate(${f(u * 260 * (p.k - 0.7))}) scale(${f(s * (0.6 + q.v * 0.6))})`); p.n.setAttribute('opacity', f(Math.min(1, q.v * 2))); }
         });
     }
-    const PETAL = 'M0 -2.4 Q2 -0.6 0 2.4 Q-2 -0.6 0 -2.4Z', STAR = 'M0 -3.4 L0.9 -0.9 L3.4 0 L0.9 0.9 L0 3.4 L-0.9 0.9 L-3.4 0 L-0.9 -0.9Z', NOTE = 'M-1.8 2 a1.6 1.2 0 1 0 3 0 L1.2 -4 L3.6 -3 L3.6 -1.6 L1.2 -2.6 L1.2 2Z', LEAF = 'M0 3 Q-4 0 -2.4 -3 Q0 -1.4 2.4 -3 Q4 0 0 3Z';
+    const PETAL = 'M0 -2.4 Q2 -0.6 0 2.4 Q-2 -0.6 0 -2.4Z', STAR = 'M0 -3.4 L0.9 -0.9 L3.4 0 L0.9 0.9 L0 3.4 L-0.9 0.9 L-3.4 0 L-0.9 -0.9Z', NOTE = 'M-1.8 2 a1.6 1.2 0 1 0 3 0 L1.2 -4 L3.6 -3 L3.6 -1.6 L1.2 -2.6 L1.2 2Z';
 
     return {
         // ============================================================ 縄文
@@ -116,7 +116,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
                 ctx.live.waters.push(waterAt(ctx, w * 0.02, w / 2 - 4, -5));
                 // boulders of jade, lit from inside after dark
                 [[w * 0.12, 9, 7], [w * 0.24, 13, 11], [w * 0.36, 8, 6]].forEach(([x, rx, h], i) => {
-                    const a = G(g), gem = M(a, `M${f(x - rx)} -3 Q${f(x - rx * 0.9)} ${f(-h - 2)} ${f(x - rx * 0.1)} ${f(-h - 3)} Q${f(x + rx * 0.9)} ${f(-h)} ${f(x + rx)} -3 Q${f(x)} 0 ${f(x - rx)} -3Z`, i === 1 ? 'neonG' : 'teal', SP * 0.8);
+                    const a = G(g); M(a, `M${f(x - rx)} -3 Q${f(x - rx * 0.9)} ${f(-h - 2)} ${f(x - rx * 0.1)} ${f(-h - 3)} Q${f(x + rx * 0.9)} ${f(-h)} ${f(x + rx)} -3 Q${f(x)} 0 ${f(x - rx)} -3Z`, i === 1 ? 'neonG' : 'teal', SP * 0.8);
                     P(a, `M${f(x - rx * 0.5)} ${f(-h * 0.7)} q${f(rx * 0.4)} -3 ${f(rx * 0.8)} -1 M${f(x)} -5 q${f(rx * 0.3)} -2 ${f(rx * 0.6)} 0`, SP * 0.4);
                     if (i === 1) { const q = ctx.toy(a, '翡翠の大珠', n => `みがかれる前から、川の底で${n}回光った。`), gl = el('circle', { cx: f(x), cy: f(-h), r: 34, fill: 'url(#e-blueglow)', opacity: 0 }, ctx.gl); ctx.live.anims.push(e => gl.setAttribute('opacity', f(Math.max(q.v, e.lamp * (0.4 + 0.12 * Math.sin(e.t * 1.3))) * 0.8))); }
                 });
@@ -423,7 +423,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
             box(g, x0 - 2, -6, x1 + 2, 0, 'stone'); M(g, wallRect(x0, -H, x1, -5, 0.5), wall, SP);
             lines(g, 16, i => `M${f(x0)} ${f(-H + 5 + i * 4.4)} L${f(x1)} ${f(-H + 5 + i * 4.4)}`, SP * 0.28);
             M(g, `${rect(x0 - 1, -H, x0 + 3, -5)} ${rect(x1 - 3, -H, x1 + 1, -5)} ${rect(x0 - 2, -H - 3, x1 + 2, -H + 1)}`, trim, SP * 0.6); under(g, x0, x1, -H + 1, 7);
-            for (const [a, b, sil] of [[x0 + 9, x0 + 28, 'wave'], [x1 - 28, x1 - 9, 'sit']]) { box(g, a - 3, -H + 10, b + 3, -H + 41, trim, SP * 0.6); win(ctx, a, -H + 13, b, -H + 38, 'sash', { sil }); M(g, `M${f(a - 4)} ${f(-H + 10)} Q${f((a + b) / 2)} ${f(-H + 3)} ${f(b + 4)} ${f(-H + 10)}Z`, trim, SP * 0.6); box(g, a - 3, -H + 42, b + 3, -H + 47, 'woodD', SP * 0.6); M(g, seq(5, i => petals(a + 1 + i * 4.4, -H + 41, 1.1)).join(' '), 'coral', SP * 0.25); }
+            for (const [a, b, sil] of /** @type {any} */ ([[x0 + 9, x0 + 28, 'wave'], [x1 - 28, x1 - 9, 'sit']])) { box(g, a - 3, -H + 10, b + 3, -H + 41, trim, SP * 0.6); win(ctx, a, -H + 13, b, -H + 38, 'sash', { sil }); M(g, `M${f(a - 4)} ${f(-H + 10)} Q${f((a + b) / 2)} ${f(-H + 3)} ${f(b + 4)} ${f(-H + 10)}Z`, trim, SP * 0.6); box(g, a - 3, -H + 42, b + 3, -H + 47, 'woodD', SP * 0.6); M(g, seq(5, i => petals(a + 1 + i * 4.4, -H + 41, 1.1)).join(' '), 'coral', SP * 0.25); }
             // the porch and its rose of stained glass
             box(g, -14, -36, 14, 0, trim, SP * 0.8); box(g, -10, -30, 10, 0, 'woodD', SP * 0.8); win(ctx, -7, -27, 7, -14, 'grid', { thr: 0.03, spill: true });
             const rose = G(g); ['neonP', 'neonC', 'neonY', 'neonG', 'neonP', 'neonC'].forEach((m, i) => { const a = Math.PI + i * Math.PI / 6, b = a + Math.PI / 6; M(rose, `M0 -38 L${f(Math.cos(a) * 14)} ${f(-38 + Math.sin(a) * 13)} L${f(Math.cos(b) * 14)} ${f(-38 + Math.sin(b) * 13)}Z`, m, SP * 0.5); });
@@ -433,7 +433,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
                 // the weather bureau: a cupola with a cloud engine, tap and it rains (a little)
                 box(g, tx - 11, -H - 40, tx + 11, -H - 12, 'cream'); win(ctx, tx - 7, -H - 36, tx + 7, -H - 20, 'arch', { thr: 0.02 }); M(g, `M${f(tx - 14)} ${f(-H - 39)} Q${f(tx - 12)} ${f(-H - 60)} ${f(tx)} ${f(-H - 62)} Q${f(tx + 12)} ${f(-H - 60)} ${f(tx + 14)} ${f(-H - 39)}Z`, 'copper', SP * 0.8); P(g, `M${f(tx)} ${f(-H - 62)} l0 -18`, SP);
                 const cups = G(g); P(cups, 'M-11 0 L11 0 M0 -11 L0 11', SP * 0.7); M(cups, [[-11, 0], [11, 0], [0, -11], [0, 11]].map(([a, b]) => oval(a, b, 2.6, 2)).join(' '), 'shu', SP * 0.5); ctx.live.spinners.push({ g: cups, x: tx, y: -H - 80, a: 0 });
-                const c = G(g), rain = P(c, '', SP * 0.6), cl = M(c, 'M-20 0 Q-26 -9 -15 -11 Q-13 -21 -2 -18 Q7 -26 14 -15 Q25 -14 22 -4 Q22 2 14 1Z', 'snow', SP * 0.8); rain.style.stroke = 'var(--m-waterD)';
+                const c = G(g), rain = P(c, '', SP * 0.6); M(c, 'M-20 0 Q-26 -9 -15 -11 Q-13 -21 -2 -18 Q7 -26 14 -15 Q25 -14 22 -4 Q22 2 14 1Z', 'snow', SP * 0.8); rain.style.stroke = 'var(--m-waterD)';
                 const q = ctx.toy(c, '試作中の雲', n => n % 3 ? 'つつくと、小雨。' : 'こんどは虹。設計どおりではない。', { fall: 0.25 }), bow = seq(4, i => { const n = P(c, '', 1.5); n.style.stroke = `var(--m-${['shu', 'neonY', 'neonG', 'neonC'][i]})`; n.setAttribute('opacity', 0); return n; });
                 ctx.live.anims.push(e => { c.setAttribute('transform', `translate(${f(x0 + 26 + Math.sin(e.t * 0.3) * 7)} ${f(-H - 52 + Math.sin(e.t * 0.8) * 2.4)})`); rain.setAttribute('d', q.v > 0.02 ? seq(9, i => { const y = (q.since * 60 + i * 13) % 44; return `M${f(-16 + i * 4)} ${f(4 + y)} l-1 5`; }).join(' ') : ''); const bo = q.n % 3 === 0 && q.v > 0 ? Math.min(1, q.v * 2) : 0; bow.forEach((n, i) => { n.setAttribute('d', bo ? `M${-26 + i * 1.8} 20 Q0 ${-46 + i * 3.6} ${26 - i * 1.8} 20` : ''); n.setAttribute('opacity', f(bo)); }); });
             } else if (kind === 'snow') {
@@ -571,7 +571,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
             P(g, `M${f(x0 - 8)} ${y0} L${f(x1 + 8)} ${y0} ${seq(9, i => { const t = (i + 1) / 10; return `M${f(lerp(x0 - 8, x1 + 8, t))} ${y0} L${f(lerp(x0 - 4, x1 + 4, t))} ${f(y0 - 76 * t * (1 - t))}`; }).join(' ')}`, SP * 0.5);
             for (const x of [x0 + 10, 0, x1 - 10]) { box(g, x - 1.8, y0, x + 1.8, -10, 'iron', SP * 0.7); P(g, `M${f(x)} ${y0 + 14} Q${f(x + 2)} ${y0 + 3} ${f(x + 13)} ${y0} M${f(x)} ${y0 + 14} Q${f(x - 2)} ${y0 + 3} ${f(x - 13)} ${y0} ${oval(x + 6, y0 + 5, 2.4, 2.4)} ${oval(x - 6, y0 + 5, 2.4, 2.4)}`, SP * 0.7); }
             ctx.live.dials.push(kokuDial(g, 0, -46, 8));
-            for (const [x, c, m] of [[x0 + 20, '#2f5bd3', 0], [x1 - 20, '#f2b33d', 1]]) {
+            for (const [x, c, m] of /** @type {[number, string, number][]} */ ([[x0 + 20, '#2f5bd3', 0], [x1 - 20, '#f2b33d', 1]])) {
                 const a = G(g); P(a, `M${f(x)} -10 L${f(x)} -36`, SP * 1.1); const tri = el('path', { d: `M${f(x - 7)} -36 L${f(x + 7)} -36 L${f(x)} -49Z`, fill: c, stroke: 'currentColor', 'stroke-width': SP * 0.7 }, a);
                 ctx.live.signals.push({ n: tri, c, glow: el('circle', { cx: f(x), cy: -40, r: 20, fill: m ? 'url(#e-warmglow)' : 'url(#e-blueglow)', opacity: 0 }, ctx.gl) });
                 if (!m) { const q = ctx.toy(a, '三角標', n => `星が${n * 3}つ、信号を見てから落ちていった。`, { fall: 0.3 }); burst(ctx, q, x, -44, STAR, 'neonC', { n: 12, r: 60, up: 40 }); }
@@ -700,7 +700,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
 
         // ============================================================ 竜宮
         ryugu(ctx, w) {
-            const { g, rnd, d } = ctx;
+            const { g, d } = ctx;
             // coral growing by the walls, everywhere under the sea
             const coral = (x, s, mat) => { P(g, `M${f(x)} 0 Q${f(x - 2 * s)} ${f(-14 * s)} ${f(x)} ${f(-26 * s)} M${f(x)} ${f(-9 * s)} Q${f(x - 10 * s)} ${f(-15 * s)} ${f(x - 10 * s)} ${f(-25 * s)} M${f(x)} ${f(-13 * s)} Q${f(x + 9 * s)} ${f(-18 * s)} ${f(x + 10 * s)} ${f(-30 * s)} M${f(x + 7 * s)} ${f(-18 * s)} l${f(7 * s)} ${f(-5 * s)}`, 3.4 * s).style.stroke = `var(--m-${mat})`; };
             const clam = (x, s, title, line) => { const a = G(g), top = G(a); M(a, 'M-12 0 Q-13 -6 0 -6 Q13 -6 12 0Z', 'lilac', SP * 0.8); const pearl = M(a, oval(0, -8, 3.6, 3.6), 'snow', SP * 0.6); M(top, 'M-12 0 Q-15 -13 -8 -15 Q-5 -18 0 -15 Q5 -18 8 -15 Q15 -13 12 0 Q0 -3 -12 0Z', 'coral', SP * 0.8); P(top, 'M-6 -1.6 L-7 -14 M0 -2 L0 -14.6 M6 -1.6 L7 -14', SP * 0.45); a.setAttribute('transform', `translate(${f(x)} 0) scale(${s})`);
@@ -710,7 +710,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
                 M(g, `M${f(-w * 0.42)} 0 Q${f(-w * 0.36)} -20 0 -22 Q${f(w * 0.34)} -20 ${f(w * 0.4)} 0Z`, 'leafD', SP); P(g, `M${f(-w * 0.2)} -18 L${f(-w * 0.12)} -8 L${f(w * 0.06)} -8 L${f(w * 0.14)} -18 M${f(-w * 0.12)} -8 L${f(-w * 0.16)} 0 M${f(w * 0.06)} -8 L${f(w * 0.1)} 0`, SP * 0.6);
                 const head = G(g); M(head, 'M0 0 Q4 -14 14 -12 Q22 -9 18 -2 Q12 2 0 4Z', 'leaf', SP * 0.8); B(head, oval(14, -7, 1, 1)); head.setAttribute('transform', `translate(${f(w * 0.36)} -4)`);
                 const a = G(g); [['M0 -20 Q-3 -50 0 -98 Q3 -50 3 -20Z', 'gold']].forEach(([p, m]) => M(a, p, m, SP * 0.8)); const br = P(a, 'M0 -48 Q-16 -58 -28 -80 M1 -60 Q16 -70 26 -92 M0 -76 Q-10 -84 -14 -102 M1 -40 Q14 -44 24 -56', 2); br.style.stroke = 'var(--m-goldD)';
-                const fruit = [[-28, -82], [-20, -68], [26, -94], [16, -74], [-14, -104], [0, -100], [24, -58], [-9, -88], [10, -62]], F2 = M(a, fruit.map(([x, y]) => oval(x, y, 3.6, 3.6)).join(' '), 'snow', SP * 0.6);
+                const fruit = [[-28, -82], [-20, -68], [26, -94], [16, -74], [-14, -104], [0, -100], [24, -58], [-9, -88], [10, -62]]; M(a, fruit.map(([x, y]) => oval(x, y, 3.6, 3.6)).join(' '), 'snow', SP * 0.6);
                 const q = ctx.toy(a, '玉の枝', '実がふれあって、さらさらと高い音がする。', { fall: 0.25 }), gl = el('ellipse', { cx: 0, cy: -78, rx: 48, ry: 38, fill: 'url(#e-warmglow)', opacity: 0 }, ctx.gl); ctx.live.anims.push(e => { a.setAttribute('transform', `rotate(${f(Math.sin(e.t * 0.7) * 1.2 + Math.sin(q.since * 9) * 7 * q.v)} 0 -20)`); gl.setAttribute('opacity', f(e.lamp * 0.6 + q.v * 0.6)); }); burst(ctx, q, 0, -80, STAR, 'neonY', { n: 14, r: 56 });
                 coral(-w * 0.44, 1.1, 'coral'); coral(w * 0.24, 0.8, 'lilac');
                 sign(ctx, -w * 0.32, -58, 10, { vertical: true, h: 0 }); return;
@@ -747,7 +747,7 @@ export function createFamilies({ sign, posts, win, waterAt, sitter, machiya, she
                 const x0 = -w / 2 + 8, x1 = w / 2 - 8;
                 M(g, [x0 + 4, 0, x1 - 4].map(x => `M${f(x - 2.4)} 0 Q${f(x + 1)} -30 ${f(x - 1.6)} -66 L${f(x + 1.6)} -66 Q${f(x + 3)} -30 ${f(x + 2.4)} 0Z`).join(' '), 'woodD', SP * 0.9);
                 M(g, seq(Math.floor((x1 - x0) / 9), i => oval(x0 + 4 + i * 9, -72 - (i % 3) * 1.6, 7, 4.6)).join(' '), 'leaf', SP * 0.6); box(g, x0 - 5, -68, x1 + 5, -64, 'wood');
-                const q0 = { v: 0 }; let k = 0; const row = G(g);
+                let k = 0; const row = G(g);
                 for (let x = x0; x < x1; x += 7) { const grp = G(row), l = 15 + rnd() * 14; M(grp, `M-3.4 0 Q-4 ${f(l * 0.5)} 0 ${f(l)} Q4 ${f(l * 0.5)} 3.4 0Z`, k % 3 === 0 ? 'neonP' : 'lilac', SP * 0.45); P(grp, seq(Math.floor(l / 4), i => `M${f(-2.6 + i * 0.4)} ${f(3 + i * 4)} q2.6 2 ${f(5.2 - i * 0.8)} 0`).join(' '), SP * 0.3); ctx.live.swing.push({ grp, x, y: -64, p: { a: 0, v: 0, ph: k * 0.4 }, k: 9 }); k++; }
                 const q = ctx.toy(row, '千尺藤', 'ゆれるたびに、地球が少し近くなる。', { fall: 0.2 }); burst(ctx, q, 0, -50, PETAL, 'lilac', { n: 22, r: 90, up: -8, s: 1.2 });
                 sign(ctx, x1 - 2, -56, 10, { vertical: true, h: 0 });

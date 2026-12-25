@@ -70,7 +70,7 @@ export function legible(P, floor = 4.5) {
         const m = (lo + hi) / 2;
         if (contrast(mix3(P.ink, end, m), P.paper) >= floor) hi = m; else lo = m;
     }
-    let ink = mix3(P.ink, end, hi);
+    const ink = mix3(P.ink, end, hi);
     let paper = P.paper;
     // if even the far end cannot clear the floor, nudge the paper away from the ink
     for (let k = 0; k < 20 && contrast(ink, paper) < floor; k++) paper = mix3(paper, toDark ? [255, 250, 240] : [12, 14, 28], 0.08);

@@ -19,9 +19,11 @@ changes them.
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `edomae.css` | The page: one card on a fixed page background. Meta CSP only (no inline script). |
+| `index.html`, `edomae.css` | The page: one card on a fixed page background. The meta CSP allows this folder, the one three.js version and the inline import map (by its hash), nothing else. |
 | `js/start.js` | The page's entry: opens the 3D view, or the line-art one for `?view=line`. If the 3D view cannot open it says why and offers the other. |
 | `js/solid/app.js` | 3D wiring: the same world, economy, residents, conversations; the camera, travel between places, taps, captions, HUD, the row of places, pace. |
+| `js/solid/journey.js`, `fetch.js`, `shelf.js`, `banks.js` | Pure. From place to place (the last one asked for wins); downloads with retries and a time limit; what is kept in memory and let go; where feet stay dry. |
+| `js/hands.js`, `js/sorry.js` | Pure, both views. Wheel, keys and letting go of a drag; why the page could not open, in words. |
 | `js/solid/stage.js`, `gl.js`, `play.js`, `veil.js` | Light, sky, water, weather and lens; three.js (pinned URL); touch reactions and 和火; the gold clouds between places. |
 | `js/solid/yard.js`, `carpentry.js`, `place.js`, `places/*.js` | Merged geometry with baked shade and lamplight; houses, bridges, trees; raising a place; the eighteen plans. |
 | `js/solid/forms.js`, `sculptor.js`, `workshop.js`, `weave.js` | Pure. People, animals, rocks and pots as distance fields, turned into meshes in workers. |
@@ -40,7 +42,7 @@ changes them.
 | `js/materials.js` | Pure. What things are made of (いぶし瓦, 漆喰, timber, stone, water …) by day and night, haze by distance, shadows, the graded sky. Shapes take a class `m-<name>`; `edomae.css` fills it from `--m-<name>`. |
 | `js/edoscape.js`, `js/edostreet.js` | The city behind the Edo street (富士, castle, roofs, back streets in parallax, 和火) and the front of it (earth road, quay, canal, boats, willows). |
 | `js/lib/` | Ports of line-art-animation (MIT, `THIRD_PARTY.md`). Same API as the original; keep the headers. |
-| `tools/` | `edomae.test.mjs` and `check.sh`. `figure.py` (with `figures.json`, `simplify.mjs`) fits the joints to a modelled figure and writes `figures/`. `tools/model/` makes such a figure for nothing, on your own machine, with open models: `draw.py` → `front.py` → `shape.py` → (`mend.py` for long skirts) → `skin.py`, then `figure.py`; `sheets.json` holds the descriptions used. |
+| `tools/` | `edomae.test.mjs`, `quality.test.mjs` (edges, races, safety and upkeep: one case for each thing that went wrong once; `stand-in.mjs` lends it stand-ins, for tests only) and `check.sh`. `lint.sh` runs the type checker and linter; it fetches both outside the repository, so CI does not run it: run it by hand before a commit. `figure.py` (with `figures.json`, `simplify.mjs`) fits the joints to a modelled figure and writes `figures/`. `tools/model/` makes such a figure for nothing, on your own machine, with open models: `draw.py` → `front.py` → `shape.py` → (`mend.py` for long skirts) → `skin.py`, then `figure.py`; `sheets.json` holds the descriptions used. |
 
 ## Non-negotiables
 
@@ -63,7 +65,8 @@ changes them.
    `.fig`, 300 KB for each of the other two), with its source and licence in `THIRD_PARTY.md` and a credit on the page
    when the maker asks for one. No other images, audio or video files; everything else is drawn in SVG or built in code
    (`js/solid/`: geometry, grain and leaves are all made at run time). three.js is the one library, pinned by version
-   from jsDelivr; add no others. Phones get the light picture (`lite`): coarser meshes, fewer passers-by and no lens.
+   from jsDelivr; add no others. A new version means changing `gl.js`, the import map in `index.html` with its integrity
+   hashes, and the version and the map's own hash in the CSP; `quality.test.mjs` compares them. Phones get the light picture (`lite`): coarser meshes, fewer passers-by and no lens.
 5. **Things to touch.** The scene answers a tap by moving, and the caption says one line about it. Make them with
    `ctx.toy(node, title, line, { fall })` (`v` is 1 at the tap and falls to 0, `n` counts taps) and animate in
    `ctx.live.anims`, returning early once at rest. Draw a toy after anything that would cover it, and check that a

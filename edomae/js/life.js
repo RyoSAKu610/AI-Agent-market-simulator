@@ -90,7 +90,6 @@ function createCritter(g, gl, c, span, ring, angleAt, rnd, waterSpans, touch) {
     st.tu = st.u; st.th = st.h;
     const su = spring(6, 3.4, st.u), sh = spring(6, 3.4, st.h);
     let parts = {};
-    const P2 = d => { const n = pen(body, SP * 0.8); n.setAttribute('d', d); return n; };
     switch (kind) {
         case 'butterfly': parts = { wingA: el('path', { fill: col, stroke: 'currentColor', 'stroke-width': SP * 0.6 }, body), wingB: el('path', { fill: col2, stroke: 'currentColor', 'stroke-width': SP * 0.6 }, body), b: blot(body) }; break;
         case 'dragonfly': parts = { wings: el('path', { fill: PAPER, stroke: 'currentColor', 'stroke-width': SP * 0.45, opacity: 0.85 }, body), b: el('path', { fill: col, stroke: 'currentColor', 'stroke-width': SP * 0.5 }, body) }; break;
@@ -130,7 +129,7 @@ function createCritter(g, gl, c, span, ring, angleAt, rnd, waterSpans, touch) {
             let h = sh.step(st.th + (kind === 'butterfly' ? Math.sin(st.t * 3.3) * 3 : kind === 'jelly' || kind === 'mote' || kind === 'airfish' ? Math.sin(st.t * 0.9) * 4 : 0), dt);
             const vu = u - st.u; st.u = u; st.h = h;
             if (Math.abs(vu) > 0.02) st.face = vu > 0 ? 1 : -1;
-            let flap = 0, extra = '';
+            let flap, extra = '';
             if (kind === 'fish') {
                 // a jump: out of the water and back, a ring where it went in
                 const j = clamp(1 - st.timer / 1.2, 0, 1);

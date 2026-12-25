@@ -80,8 +80,8 @@ export function hinomi(g, x, h) {
 
 /** 五重塔. */
 function pagoda(g, x, s = 1) {
-    let y = 0, w = 25 * s;
-    M(g, rect(x - w - 3 * s, -5 * s, x + w + 3 * s, 0), 'stone', SP * 0.7); y = -5 * s;
+    let y = -5 * s, w = 25 * s;
+    M(g, rect(x - w - 3 * s, -5 * s, x + w + 3 * s, 0), 'stone', SP * 0.7);
     for (let i = 0; i < 5; i++) {
         const b = w * 0.6, h = 15 * s - i * s;
         M(g, rect(x - b, y - h, x + b, y), 'shu', SP * 0.6); lattice(g, x - b, y - h, x + b, y, 6 * s);

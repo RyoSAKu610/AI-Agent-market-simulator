@@ -76,10 +76,9 @@ const FAUNA = {
 const STALL = { edo: ['団子', 'dango'], sengoku: ['餅', 'dango'], meiji: ['蕎麦', 'soba'], taisho: ['焼芋', 'imo'], showa: ['焼芋', 'imo'], tono: ['団子', 'dango'] };
 const KEEPER_COLOURS = ['#34507a', '#7a5a3c', '#4f6b55', '#6a4a6a', '#8a5a3c', '#2f3f5f', '#7a2e3a'];
 
-export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, layout, W, rnd: rnd0, onReaderTap, onFolkTap }) {
+export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, layout, W, onReaderTap, onFolkTap }) {
     const weather = { rain: 0, wet: 0 };
     const R = layout.R, L = layout.total;
-    const rnd = rnd0 || seeded(77);
     const places = new Map();            // place id → { entry, folk:[], keepers:Map(districtId→folk), animals:[], benches:[], stall, readers:[] }
     const all = [];                      // every walking/standing townsperson
     const dogs = [];                     // companions and strays that follow someone
@@ -89,6 +88,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
     // a figure-space point of a person → the ring frame
     const figToRing = (p, fx, fy) => { const k = FS * p.look.scale; return ringXY(p.s, p.off, p.dir * k * (p.look.build || 1) * (fx - 40), k * (fy - 120)); };
 
+    /** @param {any} pe @param {any} o */
     function makeFolk(pe, { hint, id, role, s, lane = 0, off, scale = 1, sheet = null, prop = null, pointer = false }) {
         const look = lookOf({ id, sprite_hint: hint }, pe.place, pe.family);
         const fk = FOLK[pe.family], u = k => hash01(id, k), one = (arr, k) => arr[Math.floor(u(k) * arr.length)];
@@ -318,7 +318,7 @@ export function createTown({ layer, glowLayer, fxLayer, hiLayer, groundLayer, la
     }
 
     // payer hands money to payee; goods come back from payee (the seller) to payer
-    function exchange(payer, payee, { money, goods = 'bundle', amount = '', colour = '#c8403a', done } = {}) {
+    function exchange(payer, payee, { money, goods = 'bundle', amount = '', colour = '#c8403a', done } = /** @type {any} */ ({})) {
         const sl = slots.find(x => !x.busy);
         if (!sl) { done && done(); return false; }
         sl.busy = true; sl.g.style.display = '';

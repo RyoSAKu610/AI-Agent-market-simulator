@@ -19,7 +19,6 @@ const WAIST = [40, 69.6];                  // the body bends here (bows)
 const SH_FAR = [37.4, 46.2], SH_NEAR = [43.2, 46.6];
 const ARM = [17.4, 16.4];
 const HEAD = [41.4, 33.2];
-const WARM = toRGB('#ffd08a');
 
 const oval = (cx, cy, rx, ry) => `M${f(cx - rx)} ${f(cy)} a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0 a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`;
 const L2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
@@ -222,7 +221,7 @@ export function createFigure(parent, glowParent, look, { regalia = null } = {}) 
         const read = ease(act.read || 0), show = ease(act.show || 0), call = ease(act.call || 0), talk = act.talk || 0, umbrella = ease(act.umb || 0);
         const em = act.em && act.em.on ? act.em : null, emK = 1 - sig;       // acting in a conversation (js/duet.js); the signature gesture comes first
         const p = walkG.pose(phase, go);
-        const b = p.bob, hy = p.hip[1];
+        const hy = p.hip[1];
         const iF = p.front, iR = 1 - iF;
         const aF = p.feet[iF].ankle, aR = p.feet[iR].ankle, kF = p.feet[iF].knee, kR = p.feet[iR].knee;
 
@@ -362,7 +361,7 @@ export function createFigure(parent, glowParent, look, { regalia = null } = {}) 
         }
         if (hatLift) hatLift(st.tip || 0, trail);
         if (prop) prop.update(nh, ne, { go, dt, wind, P, phase, t, accel: Math.cos(phase * Math.PI * 4) * 1.4 * go, upToFig, reach, call });
-        if (sheet) sheet.update(nh, fh, Math.max(read, show), show, call, fh);
+        if (sheet) sheet.update(nh, fh, Math.max(read, show), show, call);
         if (umbrella > 0.001) {
             umb.style.display = '';
             const top = [nh[0] - 4 + (1 - umbrella) * 4, 14 + (1 - umbrella) * 26], k = umbrella;

@@ -17,7 +17,7 @@ export const SCENES = { ...SCENES_OLD, ...SCENES_NEW };
 const CH = 230;
 const capsule = (x, y, w, h) => `M${f(x)} ${f(y)} a${f(h / 2)} ${f(h / 2)} 0 0 1 0 ${f(-h)} L${f(x + w)} ${f(y - h)} a${f(h / 2)} ${f(h / 2)} 0 0 1 0 ${f(h)}Z`;
 
-export function createVistas(root, glowRoot, layout, { onToy = () => {} } = {}) {
+export function createVistas(root, glowRoot, layout, { onToy = /** @param {any} toy */ toy => {} } = {}) {
     const LEN = layout.total, R = layout.R;
     const arc = (a, b) => { let d = (b - a) % LEN; if (d > LEN / 2) d -= LEN; if (d < -LEN / 2) d += LEN; return d; };
     const env = { t: 0, dt: 0, wind: 0, night: 0, lamp: 0, sunset: 0, rain: 0, tau: 0, VW: 960, GY: 400, top: 40, off: 0 };

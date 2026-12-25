@@ -9,7 +9,7 @@
 
 import { el, f, PAPER } from './lib/ink.js';
 import { lerp, smooth, ease } from './lib/motion.js';
-import { SP, P, S, B, C, G, rect, wallRect, oval, text, tileRoof, hisashi, thatchRoof, koshi, mushiko, shojiGrid, brick, pane, M, shade, noren, chochin, lamp, smoke, kokuDial, banner, pine, cedar, bamboo, barrel, well, bench, water, hoshigaki, asagao } from './kit.js';
+import { SP, P, S, B, C, G, rect, wallRect, oval, text, tileRoof, hisashi, thatchRoof, koshi, mushiko, shojiGrid, pane, M, shade, noren, chochin, lamp, smoke, kokuDial, banner, pine, cedar, bamboo, barrel, well, hoshigaki, asagao } from './kit.js';
 import { createSitter } from './sitter.js';
 import { createSurface } from './water.js';
 import { createBoat, createFrog, createTub, createBucket } from './waterlife.js';
@@ -19,7 +19,6 @@ import { createFamilies } from './eras.js';
 import { edoToys } from './edotoys.js';
 
 const lm = d => (d.landmarks || []).map(l => l.name_ja || '').join(' ') + ' ' + (d.name_ja || '') + ' ' + (d.summary || '');
-const has = (d, ...w) => { const s = lm(d); return w.some(x => s.includes(x)); };
 
 // ------------------------------------------------------------------ signboard
 
@@ -68,7 +67,6 @@ function win(ctx, x0, y0, x1, y1, kind = 'shoji', opts) {
 
 // water in a building's space: a band from the far bank (yTop) to the building line
 function waterAt(ctx, x0, x1, top, kind = null) {
-    const fam = ctx.d && ctx.d.home;
     const k = kind || (/海|港|浜|渡し|海上|竜宮/.test((ctx.d && ctx.d.name_ja) || '') ? 'sea' : /池|蓮|鯉|淵/.test(lm(ctx.d)) ? 'pond' : /谷川|渓|水路/.test(lm(ctx.d)) ? 'stream' : 'river');
     const s = createSurface({ g: ctx.g, hl: ctx.hl, gl: ctx.gl, rnd: ctx.rnd }, { x0, x1, yTop: Math.min(top, -6) - 6, yBot: 0, kind: k, flow: k === 'pond' ? 0.25 : 0.7 });
     s.draw = (t, dt, wind, P) => s.update(t, dt, wind, P);
@@ -118,7 +116,7 @@ function tensui(g, x) {
 // the room, its raised floor, its shelves and the person working inside show.
 // style: 'kuro' / 'shiro' — a merchant's 土蔵造り front, plastered against fire, with
 // stepped shutters and a heavy box ridge; 'wood' — boards, earth and a projecting lattice.
-function machiya(ctx, x0, x1, { label, task = 'abacus', noren: norenColour, upper = 'mushiko', storeys = 2, inner = true, lantern = true, door = 'koshi', style = 'wood', cloth = null, butt = false, norenFrom = 0 } = {}) {
+function machiya(ctx, x0, x1, { label, task = 'abacus', noren: norenColour, upper = 'mushiko', storeys = 2, inner = true, lantern = true, door = 'koshi', style = 'wood', cloth = null, butt = false, norenFrom = 0 } = /** @type {any} */ ({})) {
     const { g, rnd } = ctx;
     const w = x1 - x0, H1 = 60, H2 = storeys > 1 ? 46 : 0, eave = -(H1 + H2) - 2, ridge = eave - 25 - w * 0.06;
     const heavy = style !== 'wood', wall = style === 'kuro' ? 'kuro' : style === 'shiro' ? 'plaster' : 'tsuchi';
@@ -364,7 +362,7 @@ const EDO = {
         sign(ctx, bx1 + 14, -m.H1 + 4, 10, { vertical: true, h: 40, colour: '#2c2a2a', light: true });
     },
     raiden_kunitomo_nichirin(ctx, w) {
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 日輪鏡の櫓: an open tower with a sun mirror and a telescope on its deck
         const tx = -w * 0.18;
         P(g, `M${f(tx - 24)} 0 L${f(tx - 14)} -110 M${f(tx + 24)} 0 L${f(tx + 14)} -110 M${f(tx - 21)} -36 L${f(tx + 21)} -36 M${f(tx - 18)} -72 L${f(tx + 18)} -72 M${f(tx - 21)} -36 L${f(tx + 18)} -72 M${f(tx + 21)} -36 L${f(tx - 18)} -72 M${f(tx - 24)} 0 L${f(tx + 21)} -36 M${f(tx + 24)} 0 L${f(tx - 21)} -36`, SP * 0.9);
@@ -504,7 +502,7 @@ const THIN = {
     },
     kenji_yamanashi_tanigawa(ctx, w) {
         FAMILY.ihatov(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 光の網の淵: light nets on the water; 蟹の親子の穴: two crabs at their holes
         C(g, Array.from({ length: 6 }, (_, i) => `M${f(-w * 0.4 + i * 14)} -4 q3 -2 6 0 q3 2 6 0`).join(' '), 'none', SP * 0.5).setAttribute('stroke', '#d9a928');
         for (const x of [-w * 0.1, w * 0.1]) { C(g, `M${f(x - 3)} -1 Q${f(x)} -5 ${f(x + 3)} -1Z`, '#b8432f', SP * 0.5); P(g, `M${f(x - 3)} -1 l-2 1 M${f(x + 3)} -1 l2 1 M${f(x - 1)} -4 l-1 -2 M${f(x + 1)} -4 l1 -2`, SP * 0.4); }
@@ -535,21 +533,21 @@ const THIN = {
     // 昭和
     showa_kokubunji_pencil(ctx, w) {
         FAMILY.showa(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 筆箭町工場の並び: little workshops with sawtooth roofs and lit panes
         for (let i = 0; i < 2; i++) { const a = -w * 0.48 + i * 22; P(g, `M${f(a)} -24 l6 -8 l0 8 l6 -8 l0 8 l6 -8 l0 8`, SP * 0.7); win(ctx, a + 2, -20, a + 16, -8, 'grid', { thr: 0.1 + i * 0.2 }); }
         sitter(ctx, w * 0.31, -34 + 34, { kind: 'stand', task: 'hammer', colour: '#3a5a8a', hair: 'cap' });
     },
     showa_tokyowan_kaijo(ctx, w) {
         FAMILY.showa(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 丸窓団地と給水塔: round-windowed flats on the stilts, a water tower above
         for (let i = 0; i < 4; i++) roundWin(ctx, -w * 0.33 + i * w * 0.21, -82 - 10, 4.4, { thr: 0.1 + i * 0.12, sil: i % 2 ? 'sit' : null });
         M(g, oval(w * 0.32, -118, 10, 7), 'cream', SP * 0.8); P(g, `M${f(w * 0.26)} -112 L${f(w * 0.24)} -86 M${f(w * 0.38)} -112 L${f(w * 0.4)} -86`, SP * 0.8);
     },
     showa_uchinoura_kumoito(ctx, w) {
         FAMILY.showa(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 蓮池の蜘蛛座: a lotus pond at the foot of the tower; 方丈ステーション hut with its window lit
         ctx.live.waters.push(waterAt(ctx, -w * 0.46, -w * 0.14, -6));
         C(g, [-w * 0.4, -w * 0.3, -w * 0.2].map(x => oval(x, -6, 4, 1.4)).join(' '), '#4f7a55', SP * 0.4);
@@ -558,7 +556,7 @@ const THIN = {
     },
     showa_banpaku_jima(ctx, w) {
         FAMILY.showa(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 月面茶室の予約窓口 with a clerk; 未来の花壇 in bloom
         win(ctx, -w * 0.3, -24, -w * 0.12, -10, 'plain', { thr: 0.05, spill: true });
         sitter(ctx, -w * 0.21, -10 + 10 - 0.01, { kind: 'stand', task: 'abacus', colour: '#d9813a' });
@@ -704,7 +702,7 @@ const BIG = {
     },
     reiwa_dojima_kaisho(ctx, w) {
         FAMILY.reiwa(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 大水盤の立会場: a great water basin at the foot of the tower, traders round it
         const basin = waterAt(ctx, -w * 0.3, w * 0.3, -6, 'pond');
         ctx.live.waters.push(basin);
@@ -773,7 +771,6 @@ const BIG = {
     },
     tenshu_hoshimi_no_ma(ctx, w) {
         FAMILY.tenshu(ctx, w);
-        const { g } = ctx;
         // ゆらぎ星図の机: someone at the star-chart desk under the telescope
         sitter(ctx, -w * 0.3, -0.01, { kind: 'stand', task: 'write', colour: '#1b2547' });
         roundWin(ctx, w * 0.1, -46, 5, { thr: 0.05 });
@@ -826,7 +823,7 @@ const BIG = {
     },
     kenji_albireo_kansokujo(ctx, w) {
         FAMILY.ginga(ctx, w);
-        const { g, rnd } = ctx;
+        const { g } = ctx;
         // 青宝玉と黄玉の球: the two spheres turning slowly over the observatory
         const sph = G(g);
         C(sph, oval(-5, 0, 4.4, 4.4), '#2f5bd3', SP * 0.6); C(sph, oval(5, 0, 4.4, 4.4), '#f2b33d', SP * 0.6);

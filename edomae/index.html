@@ -2,8 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<!-- The same policy as ../zipangu/index.html: only this site may run code here (no inline script; fonts from Google Fonts). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://esm.sh 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<!-- Only this site may run code here, and three.js from its one address. The import map below is the only script written into the page: it holds the fingerprints of the two files of three.js, and the policy names it by its own (tools/quality.test.mjs checks both). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/ 'sha256-4WkNnr48kwJcZDawsU4EIXkZCjz8TQt1g+C+rU1b1Ro='; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<script type="importmap">{"integrity":{"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js":"sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn","https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js":"sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>江戸前 Edomae — 万華京ジパング</title>
 <meta name="description" content="万華京ジパングの十八の時片を、立体の町並みで歩く。住人は自分で商い、考え、語らい、時層鳥居をくぐって旅をする。不定時法の万世時計と二十四節気で、昼と夜と季節が移ろう。 / Walk the eighteen time-slices of Kaleidoscope Zipangu in 3D: a living street, from dawn to night and through the year.">

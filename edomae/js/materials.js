@@ -53,7 +53,7 @@ export const MATERIALS = {
 export const LIGHTS = new Set(['lit', 'neonP', 'neonC', 'neonY', 'neonG']);
 const SUN = hex('#ff9a5a');
 const EVE = hex('#f2b48e'), EVE_D = hex('#8f7fa0'), EVE_N = hex('#7a4458'), EVE_DN = hex('#3f2c4c'), RAIN_W = hex('#a4b8ba'), RAIN_D = hex('#71888f');
-const PARSED = Object.entries(MATERIALS).map(([k, [d, n]]) => [k, hex(d), hex(n)]);
+const PARSED = Object.entries(MATERIALS).map(([k, [d, n]]) => /** @type {[string, any, any]} */ ([k, hex(d), hex(n)]));
 
 const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);

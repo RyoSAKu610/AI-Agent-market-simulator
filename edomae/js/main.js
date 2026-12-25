@@ -36,6 +36,7 @@ import { materialsAt, writeMaterials, skyGrade, shadowAt } from './materials.js'
 import { createLife } from './life.js';
 import { createResidents } from './residents.js';
 import { createDuets } from './duet.js';
+import { browserKey, letGo, wheelWalk } from './hands.js';
 
 const q = new URLSearchParams(location.search);
 const DEBUG = q.has('debug');
@@ -105,7 +106,7 @@ el('circle', { r: f(R), class: 'm-road' }, globe);
 el('circle', { r: f(R - 21), class: 'm-earth', stroke: 'currentColor', 'stroke-width': SP }, globe);
 el('circle', { r: f(R - 24), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.55 }, globe);
 el('circle', { r: f(R), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * 0.8 }, globe);
-for (const [dr, w, dash] of [[70, 0.45, '2 7'], [130, 0.4, '1 9'], [210, 0.35, '3 14']]) el('circle', { r: f(R - dr), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * w, 'stroke-dasharray': dash, opacity: 0.5 }, globe);
+for (const [dr, w, dash] of /** @type {[number, number, string][]} */ ([[70, 0.45, '2 7'], [130, 0.4, '1 9'], [210, 0.35, '3 14']])) el('circle', { r: f(R - dr), fill: 'none', stroke: 'currentColor', 'stroke-width': SP * w, 'stroke-dasharray': dash, opacity: 0.5 }, globe);
 const ringG = el('g', {}, worldG);
 const quayL = el('g', {}, ringG);
 const placesL = el('g', {}, ringG);
@@ -319,6 +320,7 @@ svg.addEventListener('pointerdown', e => {
 });
 svg.addEventListener('pointermove', e => {
     if (drag.id !== e.pointerId) return;
+    if (letGo(e)) { drag.v = 0; return endDrag(e); }
     const dx = e.clientX - drag.lastX, now = performance.now();
     if (!drag.moved && Math.abs(e.clientX - drag.x) > 6) { drag.moved = true; svg.setPointerCapture(e.pointerId); card.classList.add('dragging'); hint(false); }
     if (drag.moved) {
@@ -342,10 +344,11 @@ svg.addEventListener('pointercancel', endDrag);
 svg.addEventListener('click', e => { if (drag.wasDrag) { e.preventDefault(); e.stopPropagation(); } }, true);
 svg.addEventListener('wheel', e => {
     e.preventDefault();
-    view += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / ppu * 0.8;
+    view += wheelWalk(e, card.clientWidth) / ppu * 0.8;
     hint(false); render();
 }, { passive: false });
 card.addEventListener('keydown', e => {
+    if (browserKey(e)) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         const k = e.key === 'ArrowLeft' ? -1 : 1;
@@ -566,7 +569,7 @@ function frame(t, dt, stepSim = true) {
     if (selected && selected.visible === false && selected.mode === 'gone') { /* caption stays; the resident is travelling */ }
 }
 
-let fps = { n: 0, since: performance.now(), value: 0 };
+const fps = { n: 0, since: performance.now(), value: 0 };
 function render() { if (reduce || DEBUG) frame(T, 0, false); }
 
 const api = {

@@ -5,7 +5,7 @@ import { SP, P, M, F, oval } from './scenery.js';
 const wrap = (x, n) => ((x % n) + n) % n;
 
 /** Puffs that climb from (x, y), widening and thinning; `k()` scales how much there is. */
-export function plume(v, g, x, y, { n = 6, rise = 60, w = 7, lean = 14, mat = 'snow', period = 9, k = () => 1 } = {}) {
+export function plume(v, g, x, y, { n = 6, rise = 60, w = 7, lean = 14, mat = 'snow', period = 9, k = () => 1 } = /** @type {any} */ ({})) {
     const nodes = Array.from({ length: n }, () => M(g, '', mat, SP * 0.4));
     v.anim(({ t, wind }) => {
         const s = k(t);

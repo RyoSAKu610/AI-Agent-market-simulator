@@ -40,6 +40,7 @@ const FLIGHT = { arc: [0.95, 0.2], dart: [0.6, 0.13], glide: [1.5, 0], float: [1
 
 // `frame`, when given, says where a point of a figure falls on the page instead of the turning globe:
 // frame.at(person, fx, fy, mid) → [x, y] in the scene's own units, which the caller keeps in place (see js/solid/app.js).
+/** @param {any} o  what the town hands over (see js/main.js, js/solid/app.js) */
 export function createDuets({ layer, layout, residents, town, W, onChange = () => {}, onTap = () => {}, frame = null }) {
     const R = layout.R, L = layout.total;
     const rel = relationsOf(W.agents), seen = new Map(), heard = new Set(), wanted = new Map();
@@ -112,7 +113,7 @@ export function createDuets({ layer, layout, residents, town, W, onChange = () =
         const spec = TOKEN[from.id]; if (!spec) return;
         toss = { from, to, spec, T: -0.4 };
         things.forEach((n, i) => {
-            const on = i < spec.n; n.on = on; n.g.setAttribute('opacity', 0);
+            const on = i < spec.n; Object.assign(n, { on }); n.g.setAttribute('opacity', 0);
             if (!on) return;
             n.d.setAttribute('d', spec.d); n.d.setAttribute('fill', spec.d ? nightTint(spec.colour, P) : 'none');
             n.l.setAttribute('d', spec.l); n.l.setAttribute('stroke', spec.path === 'ripple' ? spec.colour : 'currentColor');

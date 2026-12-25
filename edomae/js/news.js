@@ -45,15 +45,16 @@ export function currencyFor(currencies, districtIds, base) {
 // 1234 → 千二百三十四
 const DIG = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 export function kanjiNumber(n) {
-    n = Math.max(0, Math.round(Number(n) || 0));
+    n = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(Number(n) || 0)));      // past this a number no longer holds every digit
     if (n === 0) return '零';
     const part = x => {
         let s = '';
-        for (const [v, u] of [[1000, '千'], [100, '百'], [10, '十']]) { const d = Math.floor(x / v) % 10; if (d) s += (d === 1 ? '' : DIG[d]) + u; }
+        for (const [v, u] of /** @type {[number, string][]} */ ([[1000, '千'], [100, '百'], [10, '十']])) { const d = Math.floor(x / v) % 10; if (d) s += (d === 1 ? '' : DIG[d]) + u; }
         return s + DIG[x % 10];
     };
     let out = '';
-    const oku = Math.floor(n / 1e8), man = Math.floor(n / 1e4) % 1e4, rest = n % 1e4;
+    const cho = Math.floor(n / 1e12), oku = Math.floor(n / 1e8) % 1e4, man = Math.floor(n / 1e4) % 1e4, rest = n % 1e4;
+    if (cho) out += part(cho) + '兆';
     if (oku) out += part(oku) + '億';
     if (man) out += part(man) + '万';
     return out + part(rest);
@@ -61,7 +62,7 @@ export function kanjiNumber(n) {
 
 // The sim's total (in base currency) written in a currency: 「三百二十 蛍銭」
 export function amountText(total, currency) {
-    const per = Number(currency && currency.to_base) || 1;
+    const rate = Number(currency && currency.to_base), per = rate > 0 ? rate : 1;
     const n = Math.max(1, Math.round((Number(total) || 0) / per));
     return kanjiNumber(n) + shortCurrency(currency);
 }
@@ -70,7 +71,8 @@ export function amountText(total, currency) {
 export function headline(msg, max = 34) {
     if (!msg || !msg.message) return '';
     const s = stripParens(String(msg.message)).replace(/\s+/g, '').replace(/^✦/, '');
-    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    const ch = [...s];                       // whole characters: 𠮷 is one, though it takes two units
+    return ch.length > max ? ch.slice(0, Math.max(0, max - 1)).join('') + (max > 0 ? '…' : '') : s;
 }
 
 const NEWSY = { event: 4, settle: 3, trade: 2, arrive: 2, depart: 1, encounter: 1, goal: 3 };

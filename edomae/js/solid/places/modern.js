@@ -1,10 +1,10 @@
 // 明治「玉虫翼と雷車」・大正「雪の手紙と天気細工」・昭和「ペンシルロケットと軌道の方丈」・もしもの令和「万華京」
 import * as C from '../carpentry.js';
-import { SK, dye, lit, skin, lerp, smooth, fbm, rgb } from '../yard.js';
+import { SK, dye, lit, skin, lerp, smooth, fbm } from '../yard.js';
 import { meadow, season } from './ancient.js';
 
 const flat = (x, z) => 0.03 * (fbm(x * 1.3 + 40, z * 1.3 + 40, 3) - 0.5);
-const G = (c, k = 0.3) => lit(c, k), glass = skin('#7fa8b8', 'metal', 0.06, 0.35, 0.1), warm = { ...SK.night, r: 0.15 };
+const G = (c, k = 0.3) => lit(c, k), warm = { ...SK.night, r: 0.15 };
 /** a window with a stone frame, arched or square */
 function pane(q, x, h, z, w, t, S = SK.white, arch = true, glow = warm) { q.box(glow, x, h, z, w, t, 0.04); q.box(S, x, h - 0.09, z + 0.03, w + 0.3, 0.1, 0.12); for (const s of [1, -1]) q.box(S, x + s * (w / 2 + 0.05), h, z + 0.02, 0.1, t, 0.09); q.box(S, x, h, z + 0.03, 0.035, t, 0.04); q.box(S, x, h + t * 0.55, z + 0.03, w, 0.035, 0.04); if (arch) { q.sheet(glow, (u, v) => { const a = Math.PI * (1 - u); return [x + Math.cos(a) * w / 2 * v, h + t + Math.sin(a) * w * 0.38 * v, z + 0.02]; }, 10, 1); q.tube(S, Array.from({ length: 11 }, (_, i) => { const a = i * 0.31416; return [x + Math.cos(a) * (w / 2 + 0.05), h + t + Math.sin(a) * (w * 0.38 + 0.05), z + 0.04]; }), 0.06, 0.06, 6); } else q.box(S, x, h + t, z + 0.03, w + 0.24, 0.12, 0.12); }
 /** a western block: n floors of m windows */

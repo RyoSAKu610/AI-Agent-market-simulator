@@ -81,7 +81,7 @@ export function lookOf(agent, place, family = 'reiwa') {
     const text = String(agent && agent.sprite_hint || '') + ' ' + String(agent && agent.name || '');
     const u = k => hash01(id, k);
 
-    let garment = text.includes('袴') ? 'hakama' : firstOf(text, GARMENTS) || pick(BY_FAMILY[family] || ['kimono', 'coat'], u('garment'));
+    const garment = text.includes('袴') ? 'hakama' : firstOf(text, GARMENTS) || pick(BY_FAMILY[family] || ['kimono', 'coat'], u('garment'));
     const colours = coloursIn(text);
     const hexAccent = (text.match(/#[0-9A-Fa-f]{6}/) || [null])[0];
     const palette = (place && place.aesthetic && place.aesthetic.palette) || [];

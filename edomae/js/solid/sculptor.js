@@ -5,8 +5,8 @@ import { weave } from './weave.js';
 
 self.onmessage = ({ data: { job, kind, o } }) => {
     try {
-        if (kind === 'weave') { const d = weave(o.name, o.size); self.postMessage({ job, out: d }, [d.buffer]); return; }
+        if (kind === 'weave') { const d = weave(o.name, o.size); self.postMessage({ job, out: d }, { transfer: [d.buffer] }); return; }
         const g = FORMS[kind](o), bufs = Object.values(g).map(a => a.buffer);
-        self.postMessage({ job, out: g }, bufs);
+        self.postMessage({ job, out: g }, { transfer: bufs });
     } catch (e) { self.postMessage({ job, err: String(e && e.stack || e) }); }
 };

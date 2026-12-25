@@ -5,14 +5,16 @@
 import { T, matter, bodyOf, clamp, lerp, smooth } from './yard.js';
 import { BONES } from './forms.js';
 import { make } from './workshop.js';
+import { createShelf, weight } from './shelf.js';
 
-const V = (x, y, z) => new T.Vector3(x, y, z), geos = new Map(), Q = new T.Quaternion(), X = V(1, 0, 0), E = new T.Euler();
-/** the geometry of a form, sculpted once and shared by everyone cut from it */
-export function shape(kind, o) { const k = kind + JSON.stringify(o); if (!geos.has(k)) geos.set(k, make(kind, o).then(g => { const b = bodyOf(g); b.computeBoundingSphere(); return b; })); return geos.get(k); }
+const V = (x, y, z) => new T.Vector3(x, y, z), stock = createShelf({ most: 28e6, size: weight, drop: g => g.dispose() }), Q = new T.Quaternion(), X = V(1, 0, 0);
+/** the geometry of a form, shared by everyone cut from it, and kept for a while after the last of them has left */
+export const shape = (kind, o) => stock.get(kind + JSON.stringify(o), async () => { const b = bodyOf(await make(kind, o)); b.computeBoundingSphere(); return b; });
 
 export class Body {
+    /** what a kind of body adds of its own */ sheet = null; pole = null; poleA = null; tmp = null; tmp2 = null;
     constructor(geo, bones) {
-        this.mat = matter('folk'); this.root = new T.Group(); this.J = bones; this.bones = [];
+        stock.use(geo); this.geo = geo; this.mat = matter('folk'); this.root = new T.Group(); this.J = bones; this.bones = [];
         if (!bones) { this.mesh = new T.Mesh(geo, this.mat); this.root.add(this.mesh); }
         else {
             for (const [x, y, z, p] of bones) { const b = new T.Bone(), q = p < 0 ? [0, 0, 0] : bones[p]; b.position.set(x - q[0], y - q[1], z - q[2]); b.userData.rest = b.position.clone(); (p < 0 ? this.root : this.bones[p]).add(b); this.bones.push(b); }
@@ -23,18 +25,17 @@ export class Body {
     set fade(v) { this.f = v; this.mat.userData.own.uFade.value = v; this.root.visible = v > 0.01; this.mesh.castShadow = v > 0.5; }
     get fade() { return this.f; }
     lamp(l) { this.mat.userData.own.uLampC.value.set(l[0], l[1], l[2]); this.mat.userData.own.uLampD.value.set(l[3], l[4], l[5]); }
-    drop() { this.root.removeFromParent(); this.mesh.skeleton?.dispose(); this.mat.dispose(); }
+    drop() { if (!this.geo) return; this.root.removeFromParent(); (/** @type {any} */ (this.mesh)).skeleton?.dispose(); this.mat.dispose(); if (this.sheet) { this.sheet.geometry.dispose(); this.sheet.material.dispose(); } stock.leave(this.geo); this.geo = null; }
 }
 
 // ------------------------------------------------------------------ reaching: shoulder–elbow–hand, hip–knee–foot
 const a = V(), b = V(), c = V(), d = V(), n = V(), q1 = new T.Quaternion(), q2 = new T.Quaternion();
 /** turn two bones so that the end of the second lands on `to` (in the parent's frame), the joint bending toward `pole` */
 function reach(u, l, e, to, pole) {
-    const A = l.userData.rest, B = e.userData.rest, L1 = A.length(), L2 = B.length(); a.copy(to).sub(u.position); let D = clamp(a.length(), Math.abs(L1 - L2) + 0.01, (L1 + L2) * 0.998); a.normalize();
+    const A = l.userData.rest, B = e.userData.rest, L1 = A.length(), L2 = B.length(); a.copy(to).sub(u.position); const D = clamp(a.length(), Math.abs(L1 - L2) + 0.01, (L1 + L2) * 0.998); a.normalize();
     const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)); n.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); b.copy(a).multiplyScalar(x).addScaledVector(n, h); c.copy(a).multiplyScalar(D).sub(b);
     q1.setFromUnitVectors(d.copy(A).normalize(), b.normalize()); u.quaternion.copy(q1); q2.copy(q1).invert(); l.quaternion.setFromUnitVectors(d.copy(B).normalize(), c.normalize().applyQuaternion(q2));
 }
-const track = (T, k) => { if (T <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (T < k[i][0]) return lerp(k[i - 1][1], k[i][1], smooth(0, 1, (T - k[i - 1][0]) / (k[i][0] - k[i - 1][0]))); return k[k.length - 1][1]; };
 const beat = (T, at, w) => at.reduce((s, t) => s + (Math.abs(T - t) < w / 2 ? 0.5 + 0.5 * Math.cos((T - t) / w * 6.283) : 0), 0);
 /** the gesture each is known for: T in seconds → { r, l: hand targets [out, up, fore] , lean, turn, hop, nod } */
 export const SIGNS = {
@@ -81,7 +82,7 @@ export class Person extends Body {
             q1.copy(B[0].quaternion).multiply(B[i].quaternion).multiply(B[i + 1].quaternion).invert(); B[i + 2].quaternion.copy(q1).multiply(q2.setFromAxisAngle(X, pitch * amp));
         }
         // hands: where the talk, the errand, the prop or the walk sends them
-        const near = p.near === 6 ? 'l' : 'r'; for (const [side, i, sg] of [['r', 3, -1], ['l', 6, 1]]) {
+        const near = p.near === 6 ? 'l' : 'r'; for (const [side, i, sg] of /** @type {[string, number, number][]} */ ([['r', 3, -1], ['l', 6, 1]])) {
             const o = J[i], s = side === 'r' ? 0 : 0.5, sw = Math.cos((p.phase + s) * 6.2832) * amp * (W.garment === 'robe' ? 0.1 : 0.17); let T3 = [Math.abs(J[i + 2][0]) - (W.garment === 'robe' ? 0.03 : 0.075) - 0.01 * amp, J[i + 2][1] + 0.03 * amp + 0.05 * Math.abs(sw), J[i + 2][2] + 0.02 + sw];
             const mix = (g, w) => { if (w > 0.001) T3 = T3.map((v, k) => lerp(v, g[k], w)); }, holdSide = side === 'l' ? 'r' : 'l';           // the prop is in bones 6–8: that hand is 'r' in the tables
             if (H && H[holdSide]) mix(H[holdSide], 1); if (W.prop === 'lantern' && side === 'l') mix([0.16, 1.1, 0.24], 0.85); if (p.umb && side === 'l') mix([0.14, 1.24, 0.2], p.umb);
@@ -113,7 +114,7 @@ export class Beast extends Body {
 export class Bird extends Body {
     constructor(geo, o) { super(geo, BONES.bird(o)); this.o = o; this.s = o.size || 1; }
     /** wings are folded away when it stands: squeezed along the back */
-    pose({ t, fly = 0, peck = 0, glide = 0 }) { const [r, l, w] = this.bones, rate = 22 / Math.sqrt(this.s), f = Math.sin(t * rate) * (1 - glide) * 0.95 + 0.12; for (const [b, k] of [[l, 1], [w, -1]]) { b.scale.set(lerp(0.24, 1, fly), 1, lerp(1.25, 1, fly)); b.rotation.set(0, 0, lerp(0.95, f, fly) * k); } r.rotation.x = lerp(peck * 0.95, -0.12, fly); }
+    pose({ t, fly = 0, peck = 0, glide = 0 }) { const [r, l, w] = this.bones, rate = 22 / Math.sqrt(this.s), f = Math.sin(t * rate) * (1 - glide) * 0.95 + 0.12; for (const [b, k] of /** @type {[T.Bone, number][]} */ ([[l, 1], [w, -1]])) { b.scale.set(lerp(0.24, 1, fly), 1, lerp(1.25, 1, fly)); b.rotation.set(0, 0, lerp(0.95, f, fly) * k); } r.rotation.x = lerp(peck * 0.95, -0.12, fly); }
 }
 export class Fish extends Body {
     constructor(geo, o) { super(geo, BONES.fish(o)); this.o = o; }

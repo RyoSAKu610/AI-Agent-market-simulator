@@ -13,7 +13,7 @@ import { spring, clamp, lerp, ease } from './lib/motion.js';
 import { toRGB, rgb, mix } from './lib/daynight.js';
 import { SP, oval } from './kit.js';
 
-export function createBirdCompanion(layer, glowLayer, owner, { colour = '#c9a23a', at, angle, perch } = {}) {
+export function createBirdCompanion(layer, glowLayer, owner, { colour = '#c9a23a', at, angle, perch } = /** @type {any} */ ({})) {
     const g = el('g', { class: 'companion' }, layer);
     const body = el('path', { fill: colour, stroke: 'currentColor', 'stroke-width': SP * 0.75, 'stroke-linejoin': 'round' }, g);
     const cap = el('path', { fill: 'currentColor' }, g);
@@ -70,7 +70,7 @@ export function createBirdCompanion(layer, glowLayer, owner, { colour = '#c9a23a
     };
 }
 
-export function createButterflyCompanion(layer, glowLayer, owner, { colour = '#7fc8e8', at, angle } = {}) {
+export function createButterflyCompanion(layer, glowLayer, owner, { colour = '#7fc8e8', at, angle } = /** @type {any} */ ({})) {
     const g = el('g', { class: 'companion' }, layer);
     const wa = el('path', { fill: colour, stroke: 'currentColor', 'stroke-width': SP * 0.45 }, g);
     const wb = el('path', { fill: colour, stroke: 'currentColor', 'stroke-width': SP * 0.45, opacity: 0.85 }, g);

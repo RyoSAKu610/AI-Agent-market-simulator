@@ -100,7 +100,8 @@ export { V };
 
 export class Yard {
     /** o: { W: width in metres, fine: 1 (PC) … 0.45 (phone), phase: 0–7 through the year, seed } */
-    constructor(o) { Object.assign(this, { W: 36, fine: 1, phase: 1, seed: 1 }, o); this.r = rng(this.seed * 97 + 5); this.chunks = new Map(); this.leaves = new Map(); this.lamps = []; this.signs = []; this.waters = []; this.live = []; this.solids = []; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.O = [0, 0, 0]; this.k = 1; this.ground = null; this.fly = []; this.trees = []; this.benches = []; this.far = []; }
+    W = 36; fine = 1; phase = 1; seed = 1; isMover = false; /** set by place.js */ sekki = 4; info = null; F = null;
+    constructor(o) { Object.assign(this, o); this.r = rng(this.seed * 97 + 5); this.chunks = new Map(); this.leaves = new Map(); this.lamps = []; this.signs = []; this.waters = []; this.live = []; this.solids = []; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.O = [0, 0, 0]; this.k = 1; this.ground = null; this.fly = []; this.decks = []; this.trees = []; this.benches = []; this.far = []; }
     /** A piece of the place with its own origin and turn. */
     at(x, y, z, ry, fn, s = 1) {
         const { M, O, k } = this, o = this.pt([x, y, z]), c = Math.cos(ry), q = Math.sin(ry);
@@ -163,6 +164,8 @@ export class Yard {
     /** a part that moves: fn builds it round its own origin in a yard of its own; move(object, t, env) turns it */
     mover(x, y, z, fn, move, ry = 0) { const q = new Yard({ W: 60, fine: this.fine, phase: this.phase, seed: this.seed + this.live.length + 3 }); q.isMover = true; fn(q); this.live.push({ kind: 'mover', p: this.pt([x, y, z]), ry, s: this.k, yard: q, move }); return this; }
     high(x, z) { return this.ground ? this.ground(x, z) : 0; }
+    /** what feet stand on: the ground, or the deck of a bridge over it. A deck: { x, z, L: along the street, w: across it, top(t) → height, t 0…1 along it } */
+    tread(x, z) { let h = this.high(x, z); for (const d of this.decks) { const t = (x - d.x) / d.L + 0.5; if (t >= 0 && t <= 1 && Math.abs(z - d.z) <= d.w / 2) h = Math.max(h, d.top(t)); } return h; }
 
     // ---- leaves
     card(kind, p, a, b, n, c, snow = 0.6, thin = 0.7, sway = 0.3) {

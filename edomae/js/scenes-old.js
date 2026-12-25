@@ -160,7 +160,7 @@ export const SCENES_OLD = {
             v.mist(-76, [[0.1, 230, 10, 1.2], [0.55, 270, 11, 1.2], [0.86, 180, 8, 1.2]], 0.85);
             // the clockwork castle: its wheels are on the outside
             const m0 = v.layer(0.24, 1, 0.34, -26), kg = m0.at(-80), wheels = [];
-            for (const [x, y, r, n, mat, sp] of [[-62, -58, 42, 18, 'copper', 1], [2, -132, 24, 12, 'gold', -1.75], [64, -74, 34, 15, 'gold', -1.24], [104, -30, 24, 11, 'copper', 1.75]]) { const q = G(kg, { transform: `translate(${x} ${y})` }), w = G(q); gear(w, r, n, mat); wheels.push([w, sp]); }
+            for (const [x, y, r, n, mat, sp] of /** @type {[number, number, number, number, string, number][]} */ ([[-62, -58, 42, 18, 'copper', 1], [2, -132, 24, 12, 'gold', -1.75], [64, -74, 34, 15, 'gold', -1.24], [104, -30, 24, 11, 'copper', 1.75]])) { const q = G(kg, { transform: `translate(${x} ${y})` }), w = G(q); gear(w, r, n, mat); wheels.push([w, sp]); }
             keep(kg, 0, 96, { tiers: 4, foot: 34, gold: 'gold' });
             const dial = G(kg, { transform: 'translate(0 -47)' }); M(dial, oval(0, 0, 13, 13), 'cream', SP * 0.7); P(dial, Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.283; return `M${f(Math.cos(a) * 10)} ${f(Math.sin(a) * 10)} L${f(Math.cos(a) * 12)} ${f(Math.sin(a) * 12)}`; }).join(' '), SP * 0.5); const hand = P(dial, '', SP * 0.9);
             const wind = v.toy(dial, 'ぜんまい天守', n => `きりきり。${n}回巻いたぶん、城が少し早口になった。`, { fall: 0.14 }); let ang = 0;

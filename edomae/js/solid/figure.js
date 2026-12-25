@@ -5,21 +5,19 @@
 import { T, AIR, clamp, smooth } from './yard.js';
 import { Body, Person } from './folk.js';
 import { readFigure } from './figfile.js';
+import { fetchAll } from './fetch.js';
+import { createShelf, weight } from './shelf.js';
 
-const cache = new Map(), at = f => new URL(`../../figures/${f}`, import.meta.url).href;
-async function bytes(url, tries = 3) {
-    for (let k = 1; ; k++) {
-        try { const r = await fetch(url); if (!r.ok) throw Object.assign(new Error(`${r.status} ${url}`), { gone: r.status === 404 }); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
-        catch (e) { if (e.gone || k >= tries) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** k)); }
-    }
-}
-/** the modelled body of a resident, fetched once: { geo, map, bones, rest } */
+const at = f => new URL(`../../figures/${f}`, import.meta.url).href, stock = createShelf({ most: 24e6, size: f => weight(f.geo) + f.map.image.width * f.map.image.height * 16 / 3, drop: f => { f.geo.dispose(); f.map.dispose(); } });
+const shapeOf = async blob => readFigure(new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+async function surfaceOf(blob) { const u = URL.createObjectURL(blob); try { return await new T.TextureLoader().loadAsync(u); } catch { throw new Error('figure: the surface is not a picture'); } finally { URL.revokeObjectURL(u); } }
+/** the modelled body of a resident, fetched once while somebody wears it: { geo, map, bones, rest } */
 export function figure(id, lite) {
-    const key = id + (lite ? '.lite' : ''); if (!cache.has(key)) cache.set(key, (async () => {
-        const [b, map] = await Promise.all([bytes(at(`${key}.fig`)), new T.TextureLoader().loadAsync(at(`${id}.webp`))]), f = readFigure(b), geo = new T.BufferGeometry(), put = (n, a, k, norm) => geo.setAttribute(n, new T.BufferAttribute(a, k, norm));
+    return stock.get(id + (lite ? '.lite' : ''), async () => {
+        const [f, map] = await Promise.all([fetchAll(at(`${id}${lite ? '.lite' : ''}.fig`)).then(shapeOf), fetchAll(at(`${id}.webp`)).then(surfaceOf)]), geo = new T.BufferGeometry(), put = (n, a, k, norm = false) => geo.setAttribute(n, new T.BufferAttribute(a, k, norm));
         put('position', f.pos, 3); put('normal', f.nor, 3, true); put('uv', f.uv, 2, true); put('skinIndex', f.bone, 4); put('skinWeight', f.wt, 4, true); geo.setIndex(new T.BufferAttribute(f.idx, 1)); geo.computeBoundingSphere();
         map.flipY = false; map.colorSpace = T.SRGBColorSpace; map.anisotropy = lite ? 2 : 8; return { geo, map, bones: f.bones, rest: f.rest };
-    })().catch(e => { cache.delete(key); throw e; })); return cache.get(key);
+    });
 }
 
 let ramp = null; const tones = () => { if (ramp) return ramp; const d = new Uint8Array(64 * 4); for (let i = 0; i < 64; i++) d.fill(Math.round(255 * (0.2 + 0.8 * smooth(0.47, 0.54, i / 63))), i * 4, i * 4 + 4); ramp = new T.DataTexture(d, 64, 1); ramp.magFilter = ramp.minFilter = T.LinearFilter; ramp.needsUpdate = true; return ramp; };
@@ -43,11 +41,11 @@ function paint(map, own) {
 const q = new T.Quaternion(), q2 = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3();
 export class Figure extends Body {
     constructor(f, wear) {
-        super(f.geo, f.bones); this.wear = { sig: wear.sig, garment: 'short' }; Object.assign(this, { look: 0, nod: 0, breath: Math.random() * 6, spin: 0, sheet: null, H: { r: new T.Vector3(), l: new T.Vector3() } });
+        super(f.geo, f.bones); stock.use(f); this.model = f; this.wear = { sig: wear.sig, garment: 'short' }; Object.assign(this, { look: 0, nod: 0, breath: Math.random() * 6, spin: 0, sheet: null, H: { r: new T.Vector3(), l: new T.Vector3() } });
         this.sleeves = f.bones.length > 15 ? [[15, 4, -1], [16, 7, 1]].map(([bone, fore, side]) => ({ bone, fore, side, a: 0, v: 0, z: null })) : [];
         // the joints it was modelled on hold the arms out; standing, the hands hang and the feet come together
         this.J = f.bones.map(b => b.slice()); const [hx, hy, hz] = f.rest.hand; this.J[5] = [-hx, hy, hz, 4]; this.J[8] = [hx, hy, hz, 7]; this.J[11][0] = -f.rest.foot; this.J[14][0] = f.rest.foot;
-        this.skin = this.mesh.material = paint(f.map, this.mat.userData.own);
+        this.skin = /** @type {any} */ (this.mesh).material = paint(f.map, this.mat.userData.own);
     }
     pose(p) {
         Person.prototype.pose.call(this, p); const B = this.bones, dt = Math.min(Math.max(p.dt, 1e-3), 0.04);
@@ -56,6 +54,6 @@ export class Figure extends Body {
             q.copy(B[0].quaternion).multiply(B[1].quaternion).multiply(B[s.fore - 1].quaternion).multiply(B[s.fore].quaternion); q2.setFromEuler(e.set(clamp(s.a, -0.5, 0.5) + 0.02 * Math.sin(p.t * 1.7 + s.bone), 0, s.side * 0.12)).slerp(q, 0.12); B[s.bone].quaternion.copy(q.invert().multiply(q2));
         }
     }
-    drop() { super.drop(); this.skin.dispose(); }
+    drop() { if (!this.model) return; super.drop(); this.skin.dispose(); stock.leave(this.model); this.model = null; }
 }
 Figure.prototype.at = Person.prototype.at; Figure.prototype.paper = Person.prototype.paper;

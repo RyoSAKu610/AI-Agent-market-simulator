@@ -3,10 +3,11 @@
 // animals and the world's creatures live here entirely. It also answers for `town` in ../residents.js and
 // ../duet.js: who gathers round a conversation, and money and goods passing from hand to hand.
 
-import { T, clamp, lerp, smooth, rng } from './yard.js';
+import { T, clamp, lerp, smooth } from './yard.js';
 import { shape, Person, Beast, Bird, Fish, Wings } from './folk.js';
 import { figure, Figure } from './figure.js';
 import { FIGURES, WEAR, TOWN, BEAST, CREATURE, STREET } from './wardrobe.js';
+import { banksOf, footOn } from './banks.js';
 import { gait } from '../lib/gait.js';
 import { arcDelta, hash01 } from '../layout.js';
 import { moneyOf, goodsOf, amountText, currencyFor, headline, pickHeadline, sheetOf } from '../news.js';
@@ -21,7 +22,7 @@ export function bodiless(layer, glow, look) { return { g: blank(), body: blank()
 export const blankLayer = blank;
 
 // ------------------------------------------------------------------ small things made once
-let soft = null, paper = null; const disc = () => { if (soft) return soft; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (soft = new T.CanvasTexture(c)); };
+let soft = null; const disc = () => { if (soft) return soft; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (soft = new T.CanvasTexture(c)); };
 const blobGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function blob(w, d = w) { const m = new T.Mesh(blobGeo, new T.MeshBasicMaterial({ map: disc(), color: '#0b0806', transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.scale.set(w, 1, d); m.renderOrder = 1; return m; }
 function wagasa(colour, band) { // an oiled-paper umbrella: ribs, a white ring, a dark tip
@@ -36,23 +37,23 @@ function sheetOfNews(kind) {
 const coinGeo = new T.CylinderGeometry(0.03, 0.03, 0.007, 18), goldMat = new T.MeshStandardMaterial({ color: '#ffcf5a', metalness: 0.9, roughness: 0.25, emissive: '#7a4a08', emissiveIntensity: 0.35 }), silverMat = new T.MeshStandardMaterial({ color: '#e4e8ee', metalness: 0.9, roughness: 0.25 }), bagGeo = new T.SphereGeometry(0.1, 18, 12).scale(1, 0.82, 1), knotGeo = new T.SphereGeometry(0.035, 10, 8);
 
 export function createStreet({ stage, layout, W, lite, feed, words }) {
-    const L = layout.total, Q = lite ? { q: 2.1 } : { q: 1.35 }, scene = stage.scene, group = new T.Group(), weather = { rain: 0, wet: 0 }; let cur = null, residents = null, count = 0; group.visible = false; scene.add(group);
+    const L = layout.total, Q = lite ? { q: 2.1 } : { q: 1.35 }, scene = stage.scene, group = new T.Group(), weather = { rain: 0, wet: 0 }; let cur = null, residents = null, visit = { n: 0 }; group.visible = false; scene.add(group);
+    const walkers = [];                                     // who is on the move this frame: small animals keep out of their way
     const people = new Map();                               // resident (or the second of a pair) → its body here
     const wearOf = q => { const w = WEAR[q.look.id] || WEAR[q.id] || WEAR.kita; return { ...w, ...Q, figure: FIGURES.has(q.look.id || q.id) ? q.look.id || q.id : undefined, build: clamp(q.look.build || 1, 0.84, 1.24), seed: 1 + Math.floor(hash01(q.look.id || q.id, 'cut') * 9) }; };
-    const ground = (x, z) => (cur ? cur.pl.y.high(x, z) : 0);
-    /** nobody wades: how far forward (z) the ground stays dry at x, smoothed so a walker skirts the water */
-    function banks() { const n = Math.ceil(cur.half * 4) * 2 + 9, raw = [], c = (n - 1) / 2; for (let i = 0; i < n; i++) { let z = -1.2; while (z < 3.7 && ground((i - c) / 4, z + 0.1) > -0.1) z += 0.1; raw.push(z); } const low = raw.map((_, i) => Math.min(...raw.slice(Math.max(0, i - 3), i + 4))); return { c, z: low.map((_, i) => { const q = low.slice(Math.max(0, i - 4), i + 5); return q.reduce((a, b) => a + b) / q.length; }) }; }
-    const foot = (x, z) => { const b = cur.bank, u = clamp(x * 4 + b.c, 0, b.z.length - 1.001), i = Math.floor(u), lim = lerp(b.z[i], b.z[i + 1], u - i); return z < lim - 0.35 ? z : lim - 0.35 - 0.3 * clamp(3.2 - z, 0, 2.4) / 2.4; };
+    const ground = (x, z) => (cur ? cur.pl.y.tread(x, z) : 0);
+    /** nobody wades: see banks.js */
+    const foot = (x, z) => footOn(cur.bank, x, z);
     const xOf = s => arcDelta(cur.entry.mid, s, L) / UNIT;
 
     /** the modelled body where there is one; if it cannot be fetched, say so and sculpt */
     const body = wear => { const cut = () => shape(wear.form || 'person', { ...wear, figure: undefined }); return wear.figure ? figure(wear.figure, lite).catch(e => { console.error(`江戸前: ${wear.figure} のモデルを読めませんでした。彫刻の体で代えます`, e); return cut(); }) : cut(); };
     /** a body on its way: sculpted in the workshop, then set on the street */
     function embody(wear, size, blobs = 0.62) {
-        const o = { b: null, size, yaw: 0, x: 0, z: 1, y: 0, fade: 0, lampT: 0, gone: false, blob: blob(blobs * size, blobs * 0.8 * size), umb: null }; group.add(o.blob); o.blob.visible = false; count++;
-        body(wear).then(g => { count--; if (o.gone) return; o.b = g.rest ? new Figure(g, wear) : new Person(g, wear); o.b.root.scale.setScalar(size); if (lite) o.b.mesh.castShadow = false; group.add(o.b.root); }, e => { count--; console.error('江戸前: 人の形を作れませんでした', e); }); return o;
+        const o = { b: null, size, yaw: 0, x: 0, z: 1, y: 0, fade: 0, lampT: 0, gone: false, blob: blob(blobs * size, blobs * 0.8 * size), umb: null }; group.add(o.blob); o.blob.visible = false; const mine = visit; mine.n++;
+        body(wear).then(g => { mine.n--; if (o.gone) return; o.b = g.rest ? new Figure(g, wear) : new Person(g, wear); o.b.fade = 0; o.b.root.scale.setScalar(size); if (lite) o.b.mesh.castShadow = false; group.add(o.b.root); }, e => { mine.n--; console.error('江戸前: 人の形を作れませんでした', e); }); return o;
     }
-    const unbody = o => { o.gone = true; o.b?.drop(); o.blob.removeFromParent(); o.blob.material.dispose(); o.umb?.removeFromParent(); };
+    const unbody = o => { o.gone = true; o.b?.drop(); o.blob.removeFromParent(); o.blob.material.dispose(); if (o.umb) { o.umb.removeFromParent(); for (const m of o.umb.children) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } } };
     function settle(o, x, z, yaw, dt, fade = 1) { z = foot(x, z);
         o.x = x; o.z = z; o.y = ground(x, z); o.yaw = turnTo(o.yaw, yaw, Math.min(1, dt * 7)); const b = o.b; if (!b) return; o.fade = Math.min(fade, o.fade + dt * 1.6); b.fade = o.fade; if (lite) b.mesh.castShadow = false; b.root.position.set(x, o.y, z); b.root.rotation.y = o.yaw + (b.spin || 0); o.blob.visible = true; o.blob.position.set(x, o.y + 0.012, z); o.blob.material.opacity = (lite ? 0.62 : 0.42) * o.fade; o.lampT -= dt; if (o.lampT < 0) { o.lampT = 0.3 + Math.random() * 0.2; b.lamp(cur.pl.y.lampAt(x, o.y + 1.2, z)); }
     }
@@ -72,7 +73,7 @@ export function createStreet({ stage, layout, W, lite, feed, words }) {
     }
 
     // ---------------------------------------------------------------- townsfolk
-    const folk = [], beasts = [], air = []; let keepers = new Map(), gathering = null;
+    const folk = [], beasts = []; let keepers = new Map(), gathering = null;
     function townsman(wear, i, kind, x, z) {
         const g = gait({ kind: ['short', 'coat', 'tunic'].includes(wear.garment) ? 'walk' : 'shuffle' }), size = (wear.tall || 1) * (0.95 + 0.09 * hash01(cur.entry.id, i, 'size')), o = embody({ ...wear, tall: undefined, ...Q, seed: 2 + i }, size), v = g.speed / 60 * size;
         const p = { id: `${cur.entry.id}/${i}`, o, wear, kind, x, z, x0: x, dir: hash01(i, x) < 0.5 ? 1 : -1, go: 0, goT: 0, to: x, phase: hash01(i, 'ph'), g, v, T: 1 + 6 * hash01(i, 'wait'), mode: 'idle', face: 0.35, bow: 0, reach: 0, look: 0, nod: 0, chin: 0, laughT: 9, sit: 0, busy: false, gest: hash01(i, 'g'), sheet: null };
@@ -107,8 +108,8 @@ export function createStreet({ stage, layout, W, lite, feed, words }) {
     function animal(kind, i, owner, colour, c = null) {
         const h = hash01(cur.entry.id, kind, i, owner ? owner.id : ''), z = owner ? 1 : 0.9 + 2.2 * hash01(kind, i, 'z'), a = { kind, owner, c, x: (h * 2 - 1) * (cur.half - 2), z, z0: z, y: 0, yaw: h < 0.5 ? 1.2 : -1.2, go: 0, T: 1 + h * 6, mode: 'idle', to: [0, z], seed: h * 50, tap: 9, b: null, gone: false, blob: null, h: 0.4, w: 0.3 }; if (owner) a.x = xOf(owner.s) - owner.dir * 0.9;
         if (kind === 'wings') { a.b = new Wings(colour || '#7fc8e8', '#1c1a24', 1.15); a.air = true; a.style = 'flit'; group.add(a.b.root); a.home = [a.x, 1.5, z]; beasts.push(a); return a; }
-        const [form, o] = BEAST[kind], opt = { ...o, ...(colour && form === 'beast' ? { main: colour } : {}), q: lite ? 1.7 : 1.15 }; a.form = form; a.o = o; a.blob = blob(form === 'bird' ? 0.13 * (o.size || 1) : (o.long || 0.3) * 1.7, form === 'bird' ? 0.13 * (o.size || 1) : (o.fat || 0.08) * 3.4); group.add(a.blob); a.h = form === 'bird' ? 0.14 * (o.size || 1) : (o.legs || 0.28) * 2.1; a.w = form === 'bird' ? 0.12 * (o.size || 1) : (o.long || 0.3) * 0.9; count++;
-        shape(form, opt).then(g => { count--; if (a.gone) return; a.b = new { beast: Beast, bird: Bird, fish: Fish }[form](g, opt); if (lite) a.b.mesh.castShadow = false; group.add(a.b.root); a.b.lamp(cur.pl.y.lampAt(a.x, 0.6, a.z)); }, e => { count--; console.error('江戸前: 生きものの形を作れませんでした', e); });
+        const [form, o] = BEAST[kind], opt = { ...o, ...(colour && form === 'beast' ? { main: colour } : {}), q: lite ? 1.7 : 1.15 }; a.form = form; a.o = o; a.blob = blob(form === 'bird' ? 0.13 * (o.size || 1) : (o.long || 0.3) * 1.7, form === 'bird' ? 0.13 * (o.size || 1) : (o.fat || 0.08) * 3.4); a.blob.visible = false; group.add(a.blob); a.h = form === 'bird' ? 0.14 * (o.size || 1) : (o.legs || 0.28) * 2.1; a.w = form === 'bird' ? 0.12 * (o.size || 1) : (o.long || 0.3) * 0.9; const here = visit; here.n++;
+        shape(form, opt).then(g => { here.n--; if (a.gone) return; a.b = new { beast: Beast, bird: Bird, fish: Fish }[form](g, opt); a.b.fade = 0; if (lite) a.b.mesh.castShadow = false; group.add(a.b.root); a.b.lamp(cur.pl.y.lampAt(a.x, 0.6, a.z)); }, e => { here.n--; console.error('江戸前: 生きものの形を作れませんでした', e); });
         beasts.push(a); return a;
     }
     function creature(c, x, i) {
@@ -121,7 +122,7 @@ export function createStreet({ stage, layout, W, lite, feed, words }) {
         a.T -= dt; a.tap += dt; const night = stage.S.night, own = a.owner; let goal = a.to;
         if (own) { const seen = people.get(own), on = own.visible && own.mode !== 'gone' && seen?.b; if (a.b) a.b.fade = on ? seen.fade : 0; if (a.blob) a.blob.visible = !!on; if (!on) { a.x = xOf(own.s) - own.dir * 0.8; return; } goal = [xOf(own.s) - own.dir * (own.scene ? 1.15 : 0.95), laneZ(own.off) + 0.3]; }
         if (a.wisp) { const k = t * 0.33 + a.seed, j = smooth(0, 0.3, a.tap) * smooth(2.4, 1.2, a.tap); a.x = a.home[0] + 1.3 * Math.sin(k); a.y = ground(a.home[0], a.home[2]) + a.home[1] + 0.22 * Math.sin(k * 2.3) + j * 0.7; a.z = a.home[2] + 0.5 * Math.cos(k * 1.3); a.wisp.root.position.set(a.x, a.y, a.z); const g = 0.32 + 0.5 * night + j * 0.5; a.wisp.halo.material.opacity = g * (0.85 + 0.15 * Math.sin(t * 3 + a.seed)); a.wisp.root.scale.setScalar(1 + j * 0.5); return; }
-        if (!a.b) return; const b = a.b, near = a.air ? null : [...folk, ...[...people.values()]].some(p => (p.go > 0.4 || p.q?.go > 0.4) && Math.hypot((p.o ? p.o.x : p.x) - a.x, (p.o ? p.o.z : p.z) - a.z) < 0.6);
+        if (!a.b) return; const b = a.b, near = !a.air && walkers.some(o => Math.hypot(o.x - a.x, o.z - a.z) < 0.6);
         if (a.kind === 'wings') { // butterflies hang about, dragonflies hold still and dart
             const h = own ? [goal[0] + own.dir * 1.0, 1.75 * (own.look.scale || 1), goal[1]] : a.home, k = t * 0.5 + a.seed; let px, py, pz; if (a.style === 'dart') { const q = Math.floor(t * 0.55 + a.seed), u = smooth(0, 0.28, (t * 0.55 + a.seed) % 1), R1 = hash01(q, a.seed), R0 = hash01(q - 1, a.seed); px = h[0] + lerp(R0, R1, u) * 5 - 2.5; py = h[1] + 0.5 * lerp(hash01(q - 1, 'y'), hash01(q, 'y'), u); pz = h[2] + lerp(hash01(q - 1, 'z'), hash01(q, 'z'), u); } else { px = h[0] + (own ? 0.4 : 1.7) * Math.sin(k * 0.9) + 0.25 * Math.sin(k * 3.1); py = h[1] + 0.25 * Math.sin(k * 2.2) + 0.09 * Math.sin(k * 9); pz = h[2] + 0.5 * Math.cos(k * 1.1); }
             if (a.tap < 3) py += 1.2 * Math.sin(Math.min(1, a.tap / 3) * Math.PI); py += ground(px, pz); const dx = px - a.x, dz = pz - a.z; if (Math.hypot(dx, dz) > 1e-4) a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), Math.min(1, dt * 5)); a.x = px; a.y = py; a.z = pz; b.root.position.set(px, py, pz); b.root.rotation.set(-0.35, a.yaw, 0, 'YXZ'); b.pose(t + a.seed, a.style === 'dart' ? 46 : a.tap < 2 ? 24 : 13); return;
@@ -133,9 +134,9 @@ export function createStreet({ stage, layout, W, lite, feed, words }) {
         } else {
             const hare = a.kind === 'hare', v = hare ? 1.5 : a.kind === 'turtle' || a.kind === 'crabhouse' ? 0.09 : a.kind === 'deer' ? 0.75 : own ? 1.25 : 0.62; if (own) { const d = Math.hypot(goal[0] - a.x, goal[1] - a.z); a.mode = d > (a.mode === 'walk' ? 0.12 : 0.55) ? 'walk' : 'idle'; a.to = goal; } else if (a.mode === 'idle' && (a.T < 0 || near && a.kind !== 'turtle')) { a.mode = 'walk'; a.to = [clamp(a.x + (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 6), 1.2 - cur.half, cur.half - 1.2), a.kind === 'deer' ? 0.7 : 0.85 + Math.random() * 2.2]; a.to[1] = foot(a.to[0], a.to[1]); }
             const dx = a.to[0] - a.x, dz = a.to[1] - a.z, d = Math.hypot(dx, dz), walking = a.mode === 'walk'; if (walking && !own && d < 0.12) { a.mode = 'idle'; a.T = 4 + Math.random() * 11; } a.go = clamp(a.go + (walking && d > 0.1 ? dt * 2.5 : -dt * 3), 0, 1); if (a.go > 0.02 && d > 0.02) { a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), Math.min(1, dt * 6)); const st = Math.min(d, v * a.go * dt); a.x += dx / d * st; a.z += dz / d * st; }
-            a.z = Math.min(a.z, foot(a.x, 3.4)); a.y = ground(a.x, a.z); const still = 1 - a.go, cat = a.kind.includes('cat') || a.kind === 'dog'; a.sit = clamp((a.sit || 0) + (still > 0.95 && cat && a.T < 9 ? dt : -dt * 2.5), 0, 1); b.pose({ t, dt, go: a.go, v, bound: hare, graze: still * (['deer', 'hare', 'turtle'].includes(a.kind) ? smooth(-0.1, 0.5, Math.sin(t * 0.5 + a.seed)) : 0) * (a.tap < 3 ? 0 : 1), look: 0.5 * Math.sin(t * 0.6 + a.seed) * still, wag: a.kind === 'dog' ? 0.5 + (a.tap < 3 ? 1 : 0) : 0, sit: smooth(0, 1, a.sit) }); if (a.tap < 0.7) a.y += 0.16 * Math.sin(a.tap / 0.7 * Math.PI);
+            a.z = clamp(a.z, foot(a.x, -1.2), foot(a.x, 3.4)); a.y = ground(a.x, a.z); const still = 1 - a.go, cat = a.kind.includes('cat') || a.kind === 'dog'; a.sit = clamp((a.sit || 0) + (still > 0.95 && cat && a.T < 9 ? dt : -dt * 2.5), 0, 1); b.pose({ t, dt, go: a.go, v, bound: hare, graze: still * (['deer', 'hare', 'turtle'].includes(a.kind) ? smooth(-0.1, 0.5, Math.sin(t * 0.5 + a.seed)) : 0) * (a.tap < 3 ? 0 : 1), look: 0.5 * Math.sin(t * 0.6 + a.seed) * still, wag: a.kind === 'dog' ? 0.5 + (a.tap < 3 ? 1 : 0) : 0, sit: smooth(0, 1, a.sit) }); if (a.tap < 0.7) a.y += 0.16 * Math.sin(a.tap / 0.7 * Math.PI);
         }
-        b.root.position.set(a.x, a.y, a.z); b.root.rotation.y = a.yaw; if (!own) b.fade = Math.min(1, b.fade); if (a.blob) { a.blob.visible = b.root.visible; const g = ground(a.x, a.z); a.blob.position.set(a.x, g + 0.011, a.z); a.blob.rotation.y = a.yaw + Math.PI / 2; a.blob.material.opacity = 0.42 * clamp(1 - (a.y - g) / 1.5); }
+        b.root.position.set(a.x, a.y, a.z); b.root.rotation.y = a.yaw; if (!own) b.fade = Math.min(1, b.fade + dt * 1.6); if (a.blob) { a.blob.visible = b.root.visible; const g = ground(a.x, a.z); a.blob.position.set(a.x, g + 0.011, a.z); a.blob.rotation.y = a.yaw + Math.PI / 2; a.blob.material.opacity = 0.42 * clamp(1 - (a.y - g) / 1.5); }
     }
 
     // ---------------------------------------------------------------- money and goods, hand to hand
@@ -150,14 +151,14 @@ export function createStreet({ stage, layout, W, lite, feed, words }) {
 
     // ---------------------------------------------------------------- firsts and lasts
     const api = {
-        weather, folk, beasts, people, group, ground, foot, xOf, get place() { return cur && cur.entry.id; }, get waiting() { return count; },
+        weather, folk, beasts, people, group, ground, foot, xOf, get place() { return cur && cur.entry.id; }, get waiting() { return visit.n; },
         use(list) { residents = list; },
         /** the place now on show; everybody there appears, everybody else is let go */
-        enter(pl, entry, half) { api.leave(); cur = { pl, entry, half }; cur.bank = banks(); group.visible = true; populate(); },
-        leave() { for (const d of [...deals]) closeDeal(d); if (!cur) return; for (const p of folk) { p.sheet?.t.dispose(); unbody(p.o); } folk.length = 0; for (const a of beasts) { a.gone = true; a.b?.drop(); if (a.blob) { a.blob.removeFromParent(); a.blob.material.dispose(); } if (a.wisp) { a.wisp.root.removeFromParent(); a.wisp.halo.material.dispose(); a.wisp.core.geometry.dispose(); a.wisp.core.material.dispose(); } } beasts.length = 0; for (const [q, o] of people) { unbody(o); people.delete(q); } gathering = null; group.visible = false; cur = null; },
+        enter(pl, entry, half) { api.leave(); cur = { pl, entry, half, bank: null }; cur.bank = banksOf(half, (x, z) => ground(x, z) > -0.1); group.visible = true; populate(); },
+        leave() { visit = { n: 0 }; walkers.length = 0; for (const d of [...deals]) closeDeal(d); if (!cur) return; for (const p of folk) { p.sheet?.t.dispose(); unbody(p.o); } folk.length = 0; for (const a of beasts) { a.gone = true; a.b?.drop(); if (a.blob) { a.blob.removeFromParent(); a.blob.material.dispose(); } if (a.wisp) { a.wisp.root.removeFromParent(); a.wisp.halo.material.dispose(); a.wisp.core.geometry.dispose(); a.wisp.core.material.dispose(); } } beasts.length = 0; for (const [q, o] of people) { unbody(o); people.delete(q); } gathering = null; group.visible = false; cur = null; },
         update(t, dt) {
             if (!cur) return; for (const r of residents.list) { const here = r.visible && r.mode !== 'gone'; for (const q of r.partner ? [r, r.partner] : [r]) if (here) drawResident(q, r, t, dt); else { const o = people.get(q); if (o) { o.fade = Math.max(0, o.fade - dt * 3); if (o.b) o.b.fade = o.fade; o.blob.visible = false; if (t - o.seen > 25 || t < o.seen) { unbody(o); people.delete(q); } } } }
-            for (const d of [...deals]) drawDeal(d, dt); for (const p of folk) drawFolk(p, t, dt); for (const a of beasts) drawBeast(a, t, dt);
+            for (const d of [...deals]) drawDeal(d, dt); for (const p of folk) drawFolk(p, t, dt); walkers.length = 0; for (const p of folk) if (p.go > 0.4) walkers.push(p.o); for (const o of people.values()) if (o.q.go > 0.4) walkers.push(o); for (const a of beasts) drawBeast(a, t, dt);
         },
         // ---- what ../duet.js and ../residents.js ask of a town
         gather(place, mid, half) { if (!cur || cur.entry.id !== place) return; const x = xOf(mid), w = half / UNIT; gathering = folk.filter(p => p.kind !== 'keep' && !p.busy && Math.abs(p.x - x) < 7).slice(0, 3); gathering.forEach((p, i) => { p.facing = x; send(p, x + (i & 1 ? 1 : -1) * (w + 0.55 + 0.5 * i), 'watch'); }); for (const k of keepers.values()) if (Math.abs(k.x - x) < 4) k.facing = x; },

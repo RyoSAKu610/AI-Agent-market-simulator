@@ -32,7 +32,7 @@ const hiCol = P => rgb(mix([255, 255, 255], P.ink, P.inkT));
 let uid = 0;
 
 // ctx: { g, hl, gl, rnd }  opts: { x0, x1, yTop (far bank), yBot (near bank), kind, lights: () => [{x, y, lit}] }
-export function createSurface(ctx, { x0, x1, yTop = -8, yBot = 0, kind = 'river', lights = null, flow = 0.6, shape = 'band' } = {}) {
+export function createSurface(ctx, { x0, x1, yTop = -8, yBot = 0, kind = 'river', lights = null, flow = 0.6, shape = 'band' } = /** @type {any} */ ({})) {
     const { g, hl, gl } = ctx;
     const rnd = ctx.rnd || Math.random;
     const W = x1 - x0, depth = yBot - yTop;
@@ -42,9 +42,9 @@ export function createSurface(ctx, { x0, x1, yTop = -8, yBot = 0, kind = 'river'
     // clip rings and slivers to the water
     const defs = el('defs', {}, g);
     const clip = el('clipPath', { id: `${id}-c` }, defs);
-    const clipShape = shape === 'ellipse'
-        ? el('ellipse', { cx: f((x0 + x1) / 2), cy: f((yTop + yBot) / 2), rx: f(W / 2), ry: f(depth / 2) }, clip)
-        : el('path', { d: `M${f(x0)} ${f(yTop - 3)} L${f(x1)} ${f(yTop - 3)} L${f(x1)} ${f(yBot)} L${f(x0)} ${f(yBot)}Z` }, clip);
+    if (shape === 'ellipse')
+        el('ellipse', { cx: f((x0 + x1) / 2), cy: f((yTop + yBot) / 2), rx: f(W / 2), ry: f(depth / 2) }, clip);
+        else el('path', { d: `M${f(x0)} ${f(yTop - 3)} L${f(x1)} ${f(yTop - 3)} L${f(x1)} ${f(yBot)} L${f(x0)} ${f(yBot)}Z` }, clip);
     const root = el('g', { class: 'water' }, g);
     const body = el('path', { stroke: 'none' }, root);
     const deep = el('path', { stroke: 'none' }, root);
@@ -90,7 +90,7 @@ export function createSurface(ctx, { x0, x1, yTop = -8, yBot = 0, kind = 'river'
     const glints = Array.from({ length: 7 }, () => ({ n: el('path', { fill: 'none', 'stroke-width': 0.7, 'stroke-linecap': 'round' }, hiRoot), x: x0 + rnd() * W, y: lerp(yTop + 1, yBot - 1, rnd()), ph: rnd() * 6, len: 2 + rnd() * 5 }));
     const slivers = Array.from({ length: 10 }, () => ({ n: el('path', { fill: 'none', stroke: '#ffd08a', 'stroke-width': 0.9, 'stroke-linecap': 'round', opacity: 0 }, glowRoot), j: rnd() }));
     let lightList = null;
-    let lastInk = -1, poked = 0, t0 = 0;
+    let lastInk = -1, poked = 0;
 
     function ellipseD(cx, cy, rx, ry) { return `M${f(cx - rx)} ${f(cy)} a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0 a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`; }
     // surface height at x (units, up negative) and the y of the water plane at depth v (0 far … 1 near)
@@ -140,7 +140,6 @@ export function createSurface(ctx, { x0, x1, yTop = -8, yBot = 0, kind = 'river'
         },
         setLights(fn) { lights = fn; lightList = null; },
         update(t, dt, wind, P) {
-            t0 = t;
             // the current and the wind keep the surface alive (small, seeded pokes, not a sine)
             const rate = (flow + Math.abs(wind) * 1.6) * W / 60;
             if (rnd() < rate * dt) field.poke(rnd() * W, (rnd() - 0.5) * (3 + Math.abs(wind) * 6), 2 + rnd() * 3);

@@ -52,7 +52,7 @@ export function createSky(root, glow, defs) {
     const farB = el('path', { d: farD, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }, farG);
     // 角凧 by day: a square paper kite on its bridle, two long straw tails, painted with a
     // plain device (日の丸, 縞); hauled in at dusk and whenever it rains
-    const kites = [['#c8403a', 0.24, 0.1], ['#2f5580', 0.56, 0.0]].map(([c, u, v], i) => {
+    const kites = /** @type {[string, number, number][]} */ ([['#c8403a', 0.24, 0.1], ['#2f5580', 0.56, 0.0]]).map(([c, u, v], i) => {
         const str = el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.35, opacity: 0.6 }, g);
         const kg = el('g', {}, g);
         const tail = el('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.5, 'stroke-linecap': 'round' }, kg);
@@ -73,7 +73,7 @@ export function createSky(root, glow, defs) {
 
     // 銀河鉄道: seven cars with lit windows, riding a curve across the night sky
     const trainAll = el('g', {}, g), trainG = el('g', { opacity: 0 }, trainAll);
-    let lastSea = '';
+    let lastSea = NaN;
     const trainGlow = el('g', { opacity: 0 }, glow);
     const cars = Array.from({ length: 7 }, (_, i) => {
         const cg = el('g', {}, trainG);
@@ -83,7 +83,7 @@ export function createSky(root, glow, defs) {
         return { g: cg, gl, wins };
     });
     const smokeT = el('path', { fill: 'none', stroke: '#e9e2c8', 'stroke-width': 0.5, opacity: 0.6 }, trainG);
-    let VW = 960, VH = 540, horizon = 400, top = 40;
+    let VW = 960, horizon = 400, top = 40;
     let trainT = 8;
 
     const sunArc = u => [VW * 0.04 + VW * 0.92 * u, horizon - (horizon - (top + 24)) * Math.sin(Math.PI * u)];
@@ -93,7 +93,7 @@ export function createSky(root, glow, defs) {
 
     return {
         resize(w, h, hz, skyTop = h * 0.1) {
-            VW = w; VH = h; horizon = hz; top = skyTop;
+            VW = w; horizon = hz; top = skyTop;
             bg.setAttribute('width', f(w)); bg.setAttribute('height', f(h));
             for (const s of stars) { s.n.setAttribute('cx', f(s.u * w)); s.n.setAttribute('cy', f(s.v * hz * 0.92)); }
             const a = trainPath(0), b = trainPath(0.5), c = trainPath(1);

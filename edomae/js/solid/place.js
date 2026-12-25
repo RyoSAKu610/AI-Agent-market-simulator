@@ -1,6 +1,6 @@
 // 江戸前 Edomae 立体 — place: raises one 時片 out of its plan (places/*.js) and takes it down again.
 
-import { T, Yard, AIR, matter, leafSheet, loadGrain, bodyOf, rgb } from './yard.js';
+import { T, Yard, matter, leafSheet, loadGrain, bodyOf } from './yard.js';
 import { LAYERS } from './weave.js';
 import { make } from './workshop.js';
 import { farland, farMatter, flame, phaseOf } from './stage.js';
@@ -34,13 +34,13 @@ export async function raise(plan, stage, { W, sekki = 4, lite = false, seed = 1,
     await pause(); y.F = forms; plan.build(y, forms); await pause();
     const group = new T.Group(), movers = []; const tris = await y.finish(group, { pause, solidMat: M.solid, leafMat: M.leaf });
     for (const o of y.live) {
-        if (o.kind === 'mover') { const g = new T.Group(), inner = new T.Group(); await o.yard.finish(inner, { pause, solidMat: M.solid, leafMat: M.leaf }); for (const f of o.yard.solids) { const m = new T.Mesh(bodyOf(f.g), f.mat || (M.beast ??= matter('folk'))); m.position.set(...f.p); m.scale.setScalar(f.s); m.castShadow = true; inner.add(m); } g.add(inner); g.position.set(...o.p); g.rotation.y = o.ry; g.scale.setScalar(o.s); group.add(g); movers.push({ g: inner, move: o.move }); }
-        else { const f = flame(o.s, o.kind, lite); f.position.set(...o.p); group.add(f); }
+        if (o.kind === 'mover') { const g = new T.Group(), inner = new T.Group(); await o.yard.finish(inner, { pause, solidMat: M.solid, leafMat: M.leaf }); for (const f of o.yard.solids) { const m = new T.Mesh(bodyOf(f.g), f.mat || (M.beast ??= matter('folk'))); m.position.fromArray(f.p); m.scale.setScalar(f.s); m.castShadow = true; inner.add(m); } g.add(inner); g.position.fromArray(o.p); g.rotation.y = o.ry; g.scale.setScalar(o.s); group.add(g); movers.push({ g: inner, move: o.move }); }
+        else { const f = flame(o.s, o.kind, lite); f.position.fromArray(o.p); group.add(f); }
     }
     lettering(y.signs, group); farland(y.far, phase, group, M.far); const waters = y.waters.map(w => stage.water(w)); if (waters.length) group.add(...waters);
     const leave = () => { stage.scene.remove(group); stage.use([]); };
     return { group, y, tris, movers, plan, phase, sekki, frame(t, dt, env) { for (const m of movers) m.move(m.g, t, env, dt); },
         /** step into the place: only one is in the scene at a time, the others wait ready */
         enter() { stage.S.mood = plan.mood || null; stage.use(waters); stage.scene.add(group); }, leave,
-        drop() { if (group.parent) leave(); const keep = new Set([M.solid, M.leaf, M.far, M.beast]); group.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m && !keep.has(m)) { m.map?.dispose(); m.dispose(); } }); } };
+        drop() { if (group.parent) leave(); const keep = new Set([M.solid, M.leaf, M.far, M.beast]); group.traverse(/** @type {any} */ (o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m && !keep.has(m)) { m.map?.dispose(); m.dispose(); } })); } };
 }

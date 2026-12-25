@@ -52,9 +52,7 @@ export function createEdoStreet({ back, front, shadeLayer, glow, layout, R }) {
     }
 
     // the houses on the water: their roofline turned over, squeezed, and cut by the waves
-    let reflected = false;
     function reflect(districts) {
-        reflected = true;
         for (const { d, g: dg } of districts) {
             const b = dg.getBBox(), h = Math.min(150, -b.y), w = d.w / 2 - 4, q = stand(refl, d.s - mid, WATER);
             // bands that thin out with depth, so it reads as a shape on moving water, not a slab
@@ -114,7 +112,7 @@ export function createEdoStreet({ back, front, shadeLayer, glow, layout, R }) {
         F(body, 'M-46 6 Q0 13 48 6 L40 10 Q0 16 -40 10Z', 'waterD').setAttribute('opacity', '0.8');
         let mans;
         if (kind === 'yakata') {                        // 屋形船: a roofed pleasure boat hung with lanterns
-            const hull = M(body, 'M-52 -4 Q-50 6 -38 7 L40 7 Q54 5 62 -9 L52 -5 L-52 -5Z', 'woodD');
+            M(body, 'M-52 -4 Q-50 6 -38 7 L40 7 Q54 5 62 -9 L52 -5 L-52 -5Z', 'woodD');
             M(body, rect(-34, -26, 34, -5), 'lit', SP * 0.7);
             P(body, [-34, -20.4, -6.8, 6.8, 20.4, 34].map(x => `M${f(x)} -26 L${f(x)} -5`).join(' '), SP * 0.8);
             for (const x of [-22, -2, 17]) F(body, `M${x - 5} -5 Q${x - 5} -12 ${x - 1.6} -13 Q${x - 3} -18 ${x} -18.6 Q${x + 3} -18 ${x + 1.6} -13 Q${x + 5} -12 ${x + 5} -5Z`, 'room');

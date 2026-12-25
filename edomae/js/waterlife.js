@@ -44,7 +44,7 @@ export function createFrog(ctx, sf, { side = 0.12 } = {}) {
     const g = el('g', { class: 'animal', style: 'cursor:pointer' }, ctx.g);
     const body = C(g, 'M-3 0 Q-3.4 -3.4 0 -3.6 Q3 -3.6 3.6 -1.4 Q2.6 0 -3 0Z', '#6f8f4a', SP * 0.7);
     B(g, `${oval(1.6, -3.2, 0.6, 0.6)}`);
-    const legs = P(g, 'M-2.4 0 l-2 -1.4 l-1 1.4 M1.4 0 l1 0.4', SP * 0.6);
+    P(g, 'M-2.4 0 l-2 -1.4 l-1 1.4 M1.4 0 l1 0.4', SP * 0.6);
     const bankX = lerp(sf.x0, sf.x1, side), bankY = sf.yTop - 0.6;
     let state = 'sit', t0 = 0, wait = 4 + Math.random() * 6, jx = 0, lastInk = -1;
     const jump = () => { if (state === 'sit') { state = 'jump'; t0 = 0; jx = bankX + 10 + Math.random() * 18; } };

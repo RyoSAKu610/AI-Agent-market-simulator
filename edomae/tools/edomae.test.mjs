@@ -254,14 +254,14 @@ assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is determinist
     const hf = WM.createHeightField(60, { dx: 2, c: 30 });
     hf.poke(40, -30, 3);
     hf.step(1 / 60);
-    let e0 = hf.energy(), steps = 0;
+    let e0 = hf.energy();
     const dts = [1 / 60, 1 / 30, 1 / 144, 0.05, 1 / 60, 0.2, 1 / 90];
     for (let i = 0; i < 4000; i++) {
         hf.step(dts[i % dts.length]);
         const e = hf.energy();
         assert.ok(Number.isFinite(e) && hf.h.every(Number.isFinite), 'no NaN in the field');
         assert.ok(e <= e0 * (1 + 1e-9) + 1e-12, `energy never grows without input (step ${i})`);
-        e0 = e; steps++;
+        e0 = e;
     }
     assert.ok(e0 < 1e-6, `the surface settles (${e0})`);
     // a disturbance spreads: a cell away from the poke moves after a while, not before
@@ -368,7 +368,7 @@ assert.deepEqual(frameFor(374, 745), frameFor(374, 745), 'framing is determinist
 // ---------------------------------------------------------------- the 3D view: everybody has a body, clothes and a place
 {
     const text = path => readFileSync(new URL('../js/' + path, import.meta.url), 'utf8'), places = W.places.map(p => p.id), shapes = new Set(Object.keys(FM.FORMS));
-    const signs = new Set([...text('solid/folk.js').split('export const SIGNS = {')[1].split('\n};')[0].matchAll(/^    (\w+): T =>/gm)].map(m => m[1]));
+    const signs = new Set([...text('solid/folk.js').split('export const SIGNS = {')[1].split('\n};')[0].matchAll(/^ {4}(\w+): T =>/gm)].map(m => m[1]));
     assert.ok(signs.size >= 10, 'the gestures are found');
     for (const a of [...W.agents.map(a => a.id), 'kita']) { const w = WD.WEAR[a]; assert.ok(w, `${a} has clothes`); assert.ok(signs.has(w.sig), `${a}: gesture ${w.sig}`); assert.ok(shapes.has(w.form || 'person'), a); }
     assert.equal(new Set(W.agents.map(a => JSON.stringify(WD.WEAR[a.id]))).size, W.agents.length, 'no two residents are dressed alike');

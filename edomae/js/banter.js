@@ -8,13 +8,13 @@ const f = n => n.toFixed(2);
 
 // ------------------------------------------------------------------ how two people stand to each other
 
-const TONES = [
+const TONES = /** @type {[string, RegExp][]} */ ([
     ['rival', /対立|好敵手|競争|論敵|商売敵|綱引き|口論|張り合/],
     ['wary', /警戒|苦手|監視|見張|追われ|悩み|心配|断り続け|山師/],
     ['master', /師|弟子|あこがれ|手本|敬|恩人|^主$|使い|教わ|先達|叱られ|学友|見習い/],
     ['friend', /友|盟|なじみ|遊び|相棒|共感|道連れ|同志|語らい|弟分|隣人|楽しみ/],
     ['trade', /取引|出資|仕入|納め|客|依頼|施主|発注|雇い|請負|情報|ネタ|買い手|裏取り|交渉|問い/]
-];
+]);
 
 /** 'rival' | 'wary' | 'master' | 'friend' | 'trade' | 'work', or 'none' for two with no tie, from the words of the ties. */
 export function toneOf(types) {

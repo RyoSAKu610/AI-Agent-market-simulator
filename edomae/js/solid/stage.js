@@ -2,9 +2,9 @@
 
 import { T, AIR, GRAIN, rgb, lerp, clamp, smooth, rng, fbm, ridged } from './yard.js';
 
-const V3 = (x, y, z) => new T.Vector3(x, y, z), col = h => new T.Color().setRGB(...rgb(h));
+const V3 = (x, y, z) => new T.Vector3(x, y, z), col = h => new T.Color().fromArray(rgb(h));
 // τ → [zenith, horizon, sunlight, how strong, how much sky-light, haze]
-const HOURS = [[0, '#0a1230', '#22335a', '#9dbcf2', 0.85, 0.5], [0.19, '#0d1738', '#2f3f68', '#9dbcf2', 0.75, 0.5], [0.235, '#33497e', '#c98a78', '#ffb48a', 0.5, 0.78], [0.275, '#6488b8', '#f4c9a0', '#ffb878', 2.6, 1.02], [0.36, '#5794cc', '#dfe9e4', '#ffeccb', 4.2, 1], [0.5, '#4a8fd0', '#d8e6ea', '#fff4e0', 4.6, 1.05], [0.63, '#558fc6', '#e6e6d6', '#ffe4b8', 4.4, 1], [0.705, '#5f80b4', '#f6cf9c', '#ffb868', 3.8, 1.12], [0.745, '#4a659a', '#f0a06a', '#ff9454', 2.5, 1.05], [0.785, '#1f2f5c', '#8f6a78', '#c89a98', 0.5, 0.8], [0.83, '#0d1738', '#2f3f68', '#9dbcf2', 0.7, 0.5], [1, '#0a1230', '#22335a', '#9dbcf2', 0.85, 0.5]];
+const HOURS = /** @type {any[][]} */ ([[0, '#0a1230', '#22335a', '#9dbcf2', 0.85, 0.5], [0.19, '#0d1738', '#2f3f68', '#9dbcf2', 0.75, 0.5], [0.235, '#33497e', '#c98a78', '#ffb48a', 0.5, 0.78], [0.275, '#6488b8', '#f4c9a0', '#ffb878', 2.6, 1.02], [0.36, '#5794cc', '#dfe9e4', '#ffeccb', 4.2, 1], [0.5, '#4a8fd0', '#d8e6ea', '#fff4e0', 4.6, 1.05], [0.63, '#558fc6', '#e6e6d6', '#ffe4b8', 4.4, 1], [0.705, '#5f80b4', '#f6cf9c', '#ffb868', 3.8, 1.12], [0.745, '#4a659a', '#f0a06a', '#ff9454', 2.5, 1.05], [0.785, '#1f2f5c', '#8f6a78', '#c89a98', 0.5, 0.8], [0.83, '#0d1738', '#2f3f68', '#9dbcf2', 0.7, 0.5], [1, '#0a1230', '#22335a', '#9dbcf2', 0.85, 0.5]]);
 // through the year: tint of the haze, how thick, height of the noon sun, sun strength
 const YEAR = [['#d5d3cd', 1.25, 0.72, 0.85], ['#e6dcd6', 1.05, 0.86, 0.95], ['#d3e0cc', 0.9, 1, 1], ['#c0d8d6', 0.95, 1.12, 1.1], ['#dcd6be', 0.95, 0.98, 1], ['#e6c8a0', 1, 0.82, 1], ['#d5cfc8', 1.2, 0.66, 0.88], ['#d3dce6', 1.5, 0.6, 0.82]];
 export const phaseOf = sekki => [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 7, 7, 7, 7][((sekki % 24) + 24) % 24];
@@ -13,7 +13,7 @@ export const snowOf = sekki => ({ 0: 0.45, 1: 0.2, 19: 0.12, 20: 0.75, 21: 0.95,
 export function openStage(host, { lite = false, still = false } = {}) {
     const R = new T.WebGLRenderer({ antialias: lite, powerPreference: 'high-performance', alpha: false }); let ratio = Math.min(devicePixelRatio || 1, lite ? 1.75 : 2); host.append(R.domElement);
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false; R.toneMapping = lite ? T.ACESFilmicToneMapping : T.NoToneMapping; if (!lite) R.outputColorSpace = T.LinearSRGBColorSpace;
-    const scene = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.3, 420); scene.fog = new T.FogExp2('#cccccc', 0.02);
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.3, 420), fog = new T.FogExp2('#cccccc', 0.02); scene.fog = fog;
     const U = { a: { value: V3(0, 0, 0) }, b: { value: V3(0, 0, 0) }, s: { value: V3(0, 1, 0) }, sc: { value: V3(1, 1, 1) }, k: { value: 1 }, stars: { value: 0 }, cl: { value: 0.5 }, t: AIR.time, g: GRAIN.tex, under: { value: 0 } };
     const skyGLSL = `uniform vec3 a,b,s,sc; uniform float k, under; vec3 skyAt(vec3 n){ float h = clamp(n.y*1.35+.03,0.,1.); vec3 c = mix(b,a,pow(h,.5)); float g = max(0.,dot(n,s)); c += sc*(pow(g,5.)*.16+pow(g,60.)*.5)*k; return c; }`;
     const skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, toneMapped: true, uniforms: U, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: `precision highp sampler2DArray; varying vec3 d; uniform float stars, cl, t; uniform sampler2DArray g; ${skyGLSL}
@@ -27,16 +27,16 @@ export function openStage(host, { lite = false, still = false } = {}) {
     const pm = new T.PMREMGenerator(R), envScene = new T.Scene(), envSky = new T.Mesh(sky.geometry, skyMat); envScene.add(envSky); let env = null, envAt = -9;
     const sun = new T.DirectionalLight('#fff', 1), SH = lite ? 1536 : 3072; sun.castShadow = true; sun.shadow.mapSize.set(SH, SH); sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.4; const reach = lite ? 13 : 17; Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: 13, bottom: -9, near: 1, far: 75 }); const hemi = new T.HemisphereLight('#fff', '#888', 0.5); scene.add(sun, sun.target, hemi);
 
-    const S = { tau: 0.4, sekki: 4, rain: 0, mood: null, dir: V3(0, 1, 0), night: 0, shadowAt: 1e9, shadowTau: -9 };
+    const S = { w: 0, h: 0, tau: 0.4, sekki: 4, rain: 0, mood: null, dir: V3(0, 1, 0), night: 0, shadowAt: 1e9, shadowTau: -9 };
     const pick = (t, i) => { let k = 1; while (k < HOURS.length - 1 && HOURS[k][0] < t) k++; const a = HOURS[k - 1], b = HOURS[k], u = clamp((t - a[0]) / (b[0] - a[0])); return typeof a[i] === 'string' ? col(a[i]).lerp(col(b[i]), u) : lerp(a[i], b[i], u); };
     /** set the hour and the weather; cheap enough to call every frame */
     function hour(tau, sekki, rain, force = false) {
-        const mood = S.mood || {}, t = mood.tau ? mood.tau(tau) : tau; S.tau = t; S.sekki = sekki; S.rain = rain; const ph = phaseOf(sekki), Y = YEAR[ph], day = smooth(0.225, 0.29, t) * smooth(0.79, 0.735, t), night = 1 - smooth(0.215, 0.27, t) * smooth(0.8, 0.735, t); S.night = night;
+        const mood = S.mood || {}, t = mood.tau ? mood.tau(tau) : tau; S.tau = t; S.sekki = sekki; S.rain = rain; const ph = phaseOf(sekki), Y = /** @type {any[]} */ (YEAR[ph]), day = smooth(0.225, 0.29, t) * smooth(0.79, 0.735, t), night = 1 - smooth(0.215, 0.27, t) * smooth(0.8, 0.735, t); S.night = night;
         let a = pick(t, 1), b = pick(t, 2), c = pick(t, 3), I = pick(t, 4), amb = pick(t, 5); const wet = rain; const hz = col(Y[0]); b = b.clone().lerp(hz, 0.28 * day); if (wet) { const g = col('#9aa3a8').multiplyScalar(0.35 + 0.65 * day * (0.8)); a = a.clone().lerp(g, 0.75 * wet); b = b.clone().lerp(g.multiplyScalar(1.12), 0.7 * wet); I *= 1 - 0.72 * wet * day; amb *= 1 + 0.35 * wet; } I *= lerp(1, Y[3], day);
         if (mood.sky) { const m = mood.sky(night, t); if (m.a) a = col(m.a); if (m.b) b = col(m.b); if (m.sun) c = col(m.sun); if (m.i !== undefined) I *= m.i; if (m.amb) amb *= m.amb; }
         const q = clamp((t - 0.25) / 0.5) * Math.PI, el = Y[2]; const D = night > 0.5 ? V3(5.5, 9, 5) : V3(-Math.cos(q) * 8.5, 2 + Math.sin(q) * 8.5 * el, 5.6 + 1.5 * Math.sin(q)); S.dir.copy(D).normalize();
         U.a.value.set(a.r, a.g, a.b); U.b.value.set(b.r, b.g, b.b); U.s.value.copy(night > 0.5 ? V3(-0.32, 0.36, -0.88).normalize() : S.dir); U.sc.value.set(c.r, c.g, c.b).multiplyScalar(day > 0.02 ? 1 : 0.15); U.k.value = 1 - 0.8 * wet; U.stars.value = night * (1 - wet) * (mood.stars ?? 1); U.cl.value = mood.clouds ?? lerp([0.6, 0.55, 0.5, 0.75, 0.6, 0.35, 0.5, 0.7][ph], 1.3, wet); U.under.value = mood.under ? 1 : 0;
-        sun.color.copy(c); sun.intensity = I; hemi.color.copy(a).lerp(b, 0.5); hemi.groundColor.copy(b).multiply(col(mood.floor || '#b59a78')); hemi.intensity = 1.15 * amb; scene.fog.color.copy(b).lerp(a, 0.12); scene.fog.density = 0.0138 * Y[1] * (mood.haze ?? 1) * (1 + 1.1 * wet) * (1 + 0.25 * night); scene.environmentIntensity = 0.95 * amb; R.toneMappingExposure = S.exposure = lerp(0.86, 1.18, night) * (mood.expose ?? 1);
+        sun.color.copy(c); sun.intensity = I; hemi.color.copy(a).lerp(b, 0.5); hemi.groundColor.copy(b).multiply(col(mood.floor || '#b59a78')); hemi.intensity = 1.15 * amb; fog.color.copy(b).lerp(a, 0.12); fog.density = 0.0138 * Y[1] * (mood.haze ?? 1) * (1 + 1.1 * wet) * (1 + 0.25 * night); scene.environmentIntensity = 0.95 * amb; R.toneMappingExposure = S.exposure = lerp(0.86, 1.18, night) * (mood.expose ?? 1);
         AIR.night.value = smooth(0.25, 0.8, night); AIR.snow.value = mood.snow === false ? 0 : snowOf(sekki); AIR.wet.value = wet * (mood.snow === false ? 0 : 1); AIR.sunUp.value = day;
         const now = performance.now(); if (force || Math.abs(t - envAt) > (lite ? 0.03 : 0.014) || S.envWet !== Math.round(wet * 4)) { envAt = t; S.envWet = Math.round(wet * 4); const old = env, os = skyMat.toneMapped; const tm = R.toneMapping; R.toneMapping = T.NoToneMapping; env = pm.fromScene(envScene, 0.03); R.toneMapping = tm; skyMat.toneMapped = os; scene.environment = env.texture; old?.dispose(); } S.now = now;
     }
@@ -64,9 +64,10 @@ export function openStage(host, { lite = false, still = false } = {}) {
 
     // ---------------------------------------------------------------- water
     const mirror = { rt: null, cam: new T.PerspectiveCamera(), mat: new T.Matrix4(), on: false, tick: 0 }, waters = [];
+    const part = v => Math.max(2, Math.round(Math.round((v || 2) * ratio) * (lite ? 0.36 : 0.5))); // the size of the reflection
     /** a sheet of water: o { x, z, w, d, y, deep, shallow, flow [x,z], chop, clear } */
     function water(o) {
-        if (!mirror.rt) mirror.rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: lite ? 0 : 2 });
+        if (!mirror.rt) mirror.rt = new T.WebGLRenderTarget(part(S.w), part(S.h), { type: T.HalfFloatType, samples: lite ? 0 : 2 });
         const un = { ...U, g: GRAIN.tex, tR: { value: mirror.rt.texture }, mR: { value: mirror.mat }, deep: { value: col(o.deep || '#1f4a50') }, shal: { value: col(o.shallow || '#4f8a80') }, flow: { value: new T.Vector2(...(o.flow || [0.12, 0.02])) }, chop: { value: o.chop ?? 1 }, sun: { value: V3(1, 1, 1) }, nightK: AIR.night, wetK: AIR.wet, iceK: { value: 0 }, fogD: { value: 0.02 }, fogC: { value: col('#fff') }, edge: { value: new T.Vector4(o.x - o.w / 2, o.x + o.w / 2, o.z - o.d / 2, o.z + o.d / 2) }, foam: { value: o.foam ?? 0 }, falls: { value: 0 } };
         const m = new T.ShaderMaterial({ uniforms: un, vertexShader: 'varying vec3 w; varying vec4 r; uniform mat4 mR; void main(){ vec4 p = modelMatrix*vec4(position,1.); w = p.xyz; r = mR*p; gl_Position = projectionMatrix*viewMatrix*p; }', fragmentShader: `precision highp sampler2DArray; varying vec3 w; varying vec4 r; uniform sampler2DArray g; uniform sampler2D tR; uniform vec3 deep, shal, sun, fogC; uniform vec2 flow; uniform vec4 edge; uniform float t, chop, nightK, wetK, fogD, foam; ${skyGLSL}
             vec4 G(vec2 p){ return texture(g, vec3(p, 0.)); }
@@ -98,9 +99,9 @@ export function openStage(host, { lite = false, still = false } = {}) {
             o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 5; scene.add(o); air.set(kind, o); } o.visible = true; return o;
     }
     const kinds = Object.keys(FALL);
-    function weather(x, list) { for (const k of kinds) fall(k, list.includes(k)); const L = V3(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * 0.22).add(V3(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(0.55)); for (const [k, o] of air) if (o.visible) { o.material.uniforms.cx.value = x; o.material.uniforms.lit.value.copy(L); o.material.uniforms.nk.value = k === 'firefly' ? AIR.night.value : k === 'rain' ? S.rain : 1; } for (const w of waters) { const u = w.material.uniforms; u.fogD.value = scene.fog.density; u.fogC.value.copy(scene.fog.color); } }
+    function weather(x, list) { for (const k of kinds) fall(k, list.includes(k)); const L = V3(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * 0.22).add(V3(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(0.55)); for (const [k, o] of air) if (o.visible) { o.material.uniforms.cx.value = x; o.material.uniforms.lit.value.copy(L); o.material.uniforms.nk.value = k === 'firefly' ? AIR.night.value : k === 'rain' ? S.rain : 1; } for (const w of waters) { const u = w.material.uniforms; u.fogD.value = fog.density; u.fogC.value.copy(fog.color); } }
 
-    function size(w, h) { R.setPixelRatio(ratio); R.setSize(w, h, true); const W = Math.round(w * ratio), H = Math.round(h * ratio); lens?.size(W, H); if (mirror.rt) mirror.rt.setSize(Math.max(2, Math.round(W * (lite ? 0.36 : 0.5))), Math.max(2, Math.round(H * (lite ? 0.36 : 0.5)))); camera.aspect = w / h; camera.updateProjectionMatrix(); S.w = w; S.h = h; }
+    function size(w, h) { R.setPixelRatio(ratio); R.setSize(w, h, true); const W = Math.round(w * ratio), H = Math.round(h * ratio); lens?.size(W, H); S.w = w; S.h = h; mirror.rt?.setSize(part(S.w), part(S.h)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     function draw() { reflect(); if (lens) { R.setRenderTarget(lens.main); R.render(scene, camera); lens.run(); } else R.render(scene, camera); }
     return { R, scene, camera, sun, S, U, hour, light, weather, water, use, draw, size, lite, sky, get ratio() { return ratio; }, setRatio(v) { ratio = v; size(S.w, S.h); } };
 }
