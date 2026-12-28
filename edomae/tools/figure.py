@@ -41,21 +41,28 @@ def weights(P, C, I, s):
     def add(k, v): np.add.at(W, (row, np.broadcast_to(k, len(P))), v)
     neck = J['head'][1] - .03; collar = pale & (y < neck + .055) & (z > -.12) & (ax < .12)
     head = np.where(collar, 0, ease(neck - .03, neck + .03, y)); head = np.where(dark & (y > neck - .04) & ~blue, 1, head)
-    chest = ease(J['chest'][1] - .16, J['chest'][1] + .04, y); hem = s['split']; thigh = ease(J['leg'][1] + .06, hem + .04, y); k, a = J['shin'][1], J['foot'][1]
+    chest = ease(J['chest'][1] - .16, J['chest'][1] + .04, y); hem = s['split']; thigh = ease(J['leg'][1] + .06, s.get('thigh', hem + .04), y); k, a = J['shin'][1], J['foot'][1]
     shin = ease(k + .07, k - .06, y); foot = ease(a + .06, a, y); wide = s.get('wide', .075); half = np.where(y < hem, left * 1., ease(-wide, wide, x)); leg = (1 - chest) * thigh
     for i, side in ((9, 1 - half), (12, half)): add(i, leg * side * (1 - shin)); add(i + 1, leg * side * shin * (1 - foot)); add(i + 2, leg * side * shin * foot)
     add(0, (1 - chest) * (1 - thigh)); add(1, chest * (1 - head)); add(2, chest * head)
     # an arm is what lies outside the line down the side of the body; blue cloth near it is the skirt
     (sx, sy), (ex, ey), (hx, hy) = J['arm'][:2], J['fore'][:2], J['hand'][:2]; ys, xs = zip(*s['side'])
     arm = (ax > np.interp(y, ys, xs)) & (y > ys[0]) & (y < sy + .08) & ~(blue & (ax < s.get('skirt', 0)))
-    if s.get('hair'): arm &= ~((np.abs(C - s['hair']['is']).max(1) < s['hair']['near']) & (y > s['hair']['from']))   # long hair over the shoulders stays with the body
-    root = np.where(y > sy - .15, ease(sx - .05, sx + .065, ax + .35 * (sy - y).clip(0)), 1.) * arm; elbow = ease(ex - .05, ex + .055, ax)
-    hand = ease(hx - .035, hx + .01, ax) * (~pale) * (skin | (ax > hx + .01) | (not s.get('colors'))); drop = np.interp(ax, [sx, ex, hx], [sy, ey, hy]) - y
+    if s.get('hair'): arm &= ~((np.abs(C - s['hair']['is']).max(1) < s['hair']['near']) & (y > s['hair']['from']) & (ax < s['hair'].get('out', 9)))   # long hair over the shoulders stays with the body
+    if s.get('behind'): arm &= ~((z < s['behind'][0]) & (y > s['behind'][1]) & (ax < s['behind'][2]))   # so does long hair down the back
+    if s.get('along'):      # arms that hang rather than reach: elbow and wrist are told by the way down the arm, not by the way out
+        L = np.hypot(hx - sx, sy - hy); dx, dy = (hx - sx) / L, (sy - hy) / L; way = lambda X, Y: (X - sx) * dx + (sy - Y) * dy; out = way(ax, y); eo, ho = way(ex, ey), way(hx, hy)
+    else: out, eo, ho = ax, ex, hx
+    root = np.where(y > sy - .15, ease(sx - .05, sx + .065, ax + .35 * (sy - y).clip(0)), 1.) * arm; elbow = ease(eo - .05, eo + .055, out)
+    hand = ease(ho - .035, ho + .01, out) * (~pale) * (skin | (out > ho + .01) | (not s.get('colors'))); drop = np.interp(ax, [sx, ex, hx], [sy, ey, hy]) - y
     cloth = ease(.045, .2, drop) * (1 - hand) * ease(sx + .02, sx + .12, ax) if s['sleeves'] else 0 * x
+    if s.get('cuff'): cloth = cloth * (1 - ease(hx - .13, hx - .03, ax) * (1 - ease(.13, .34, drop)))   # the mouth of a wide sleeve goes with the wrist, only what hangs below hangs
     W *= (1 - root)[:, None]; b0 = np.where(left, 6, 3); add(b0, root * (1 - cloth) * (1 - elbow)); add(b0 + 1, root * (1 - cloth) * elbow * (1 - hand)); add(b0 + 2, root * (1 - cloth) * elbow * hand); add(15 + left, root * cloth)
     # soften across the welded surface, so that no seam opens
     _, w = np.unique(np.round(P * 4e4).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); m = w.max() + 1; X = np.stack([np.bincount(w, W[:, k], m) for k in range(17)], 1) / np.bincount(w, minlength=m)[:, None]
-    E = np.unique(np.sort(np.concatenate([w[I[:, [0, 1]]], w[I[:, [1, 2]]], w[I[:, [2, 0]]]]), 1), axis=0); E = E[E[:, 0] != E[:, 1]]; deg = np.bincount(E.ravel(), minlength=m).clip(1)[:, None]
+    E = np.unique(np.sort(np.concatenate([w[I[:, [0, 1]]], w[I[:, [1, 2]]], w[I[:, [2, 0]]]]), 1), axis=0); E = E[E[:, 0] != E[:, 1]]
+    if s.get('part'): wx, wy = np.bincount(w, x, m) / np.bincount(w, minlength=m), np.bincount(w, y, m) / np.bincount(w, minlength=m); E = E[~(((wx[E[:, 0]] > 0) != (wx[E[:, 1]] > 0)) & (wy[E].max(1) < s['part']))]   # shoes that touch stay two shoes
+    deg = np.bincount(E.ravel(), minlength=m).clip(1)[:, None]
     for _ in range(5): X = .5 * X + .5 * np.stack([np.bincount(E[:, 0], X[E[:, 1], k], m) + np.bincount(E[:, 1], X[E[:, 0], k], m) for k in range(17)], 1) / deg
     W = X[w]; bone = np.argsort(-W, 1)[:, :4]; t = np.take_along_axis(W, bone, 1); t /= t.sum(1, keepdims=True); q = np.round(t * 255).astype(int); q[:, 0] += 255 - q.sum(1)
     return bone.astype(np.uint8), q.astype(np.uint8), skin
@@ -76,15 +83,13 @@ def pack(id_, P, N, UV, bone, wt, I, bones, rest):
 
 
 def main(id_, glb, simplifier):
-    s = json.loads((HERE / 'figures.json').read_text())[id_]; P, N, UV, I, img = read_glb(glb); P[:, 1] -= P[:, 1].min(); P[:, 2] -= s['back']; w, h = img.size; tex = np.asarray(img) / 255.
-    C = tex[np.clip((UV[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((UV[:, 0] % 1 * w).astype(int), 0, w - 1)]; bone, wt, skin = weights(P, C, I, s); K = s['scale']; J = s['joints']
-    # drawn with the palms to the front: the forearm turns, more towards the wrist, until they face the body
-    for side, f, h in ((1, 7, 8), (-1, 4, 5)) if s.get('twist') else ():
-        e, d = np.array(J['fore']) * [side, 1, 1], (np.array(J['hand']) - J['fore']) * [side, 1, 1]; t = (P - e) @ d / (d @ d); d = d / np.linalg.norm(d)
-        g = np.radians(s['twist']) * side * ease(s.get('wrist', .3), 1.05 if s.get('wrist') else 1, t) * (((bone == f) | (bone == h)) * (wt / 255.)).sum(1); c, n = np.cos(g)[:, None], np.sin(g)[:, None]
-        turn = lambda A: A * c + np.cross(d, A) * n + np.outer(A @ d, d) * (1 - c); P, N = turn(P - e) + e, turn(N)
-    # a face takes the light as one smooth curve: no hard shade from the nose or the cheeks
-    fy = s['face']; f = (ease(fy - .11, fy - .05, P[:, 1]) * (P[:, 2] > 0) * skin)[:, None]; R = np.stack([P[:, 0] * 1.1, (P[:, 1] - fy) * .45 + .02, np.full(len(P), .16)], 1); N = N * (1 - f) + f * R / np.linalg.norm(R, axis=1)[:, None]; N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-6)
+    s = json.loads((HERE / 'figures.json').read_text())[id_]; P, N, UV, I, img = read_glb(glb); P[:, 1] -= P[:, 1].min(); P[:, 2] -= s['back']; w, h = img.size
+    tex = np.asarray(img) / 255.
+    C = tex[np.clip((UV[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((UV[:, 0] % 1 * w).astype(int), 0, w - 1)]; bone, wt, skin = weights(P, C, I, s)
+    if s.get('part'): q = P[I]; I = I[~((q[:, :, 0].min(1) <= 0) & (q[:, :, 0].max(1) > 0) & (q[:, :, 1].max(1) < s['part']))]
+    K = s['scale']; J = s['joints']
+    # a face takes the light as one smooth curve: no hard shade from the nose or the cheeks (soft: how much of that)
+    fy = s['face']; f = s.get('soft', 1) * (ease(fy - .11, fy - .05, P[:, 1]) * (P[:, 2] > 0) * skin)[:, None]; R = np.stack([P[:, 0] * 1.1, (P[:, 1] - fy) * .45 + .02, np.full(len(P), .16)], 1); N = N * (1 - f) + f * R / np.linalg.norm(R, axis=1)[:, None]; N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-6)
     def two(names, first): return [[(-1 if k == 0 else 1) * J[n][0], *J[n][1:], first if i == 0 else 3 + base + k * 3 + i - 1] for base in (0 if first == 1 else 6,) for k in (0, 1) for i, n in enumerate(names)]
     B = [[*J['hips'], -1], [*J['chest'], 0], [*J['head'], 1], *two(['arm', 'fore', 'hand'], 1), *two(['leg', 'shin', 'foot'], 0)]
     if s['sleeves']: B += [[-s['sleeves'][0], *s['sleeves'][1:], 4], [*s['sleeves'], 7]]

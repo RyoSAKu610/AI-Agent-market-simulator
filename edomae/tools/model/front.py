@@ -1,4 +1,8 @@
-"""2. The front figure of a sheet, cut out: python front.py sheet.png front.png (needs numpy, Pillow, scipy)"""
+"""2. The figure of a drawing, cut out of its paper: python front.py drawing.png front.png (needs numpy, Pillow, scipy)
+
+White cloth and straw soles on white paper want a look: seven of the eight had the last of the paper and the shadow between
+the feet taken away by hand, and two drawings were touched up before body.py (the arrows on Lira's kimono with weave.py,
+more pins on Goldjack's jacket)."""
 import sys, numpy as np
 from PIL import Image
 from scipy import ndimage as nd

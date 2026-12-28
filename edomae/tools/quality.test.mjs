@@ -71,6 +71,10 @@ check('a stalled download is given up and tried again; a slow one is left alone'
     assert.deepEqual(await read(await fetchAll('c', { ...opt, get: async () => answer([1, 2, 3, 4, 5, 6], { gap: 25 }) })), [1, 2, 3, 4, 5, 6], 'slow but moving');
     k = 0; await assert.rejects(fetchAll('d', { ...opt, get: async () => { k++; return answer([], { status: 404 }); } }), /404/); assert.equal(k, 1, 'what is not there is not asked for again'); k = 0; await assert.rejects(fetchAll('e', { ...opt, get: async () => { k++; return answer([], { status: 503 }); } }), /503/); assert.equal(k, 3);
 });
+check('every point of a modelled body knows which way it faces', async () => {      // thin cloth folded back on itself once left points facing nowhere: white squares on Kane's robe
+    const { readFigure } = await open('solid/figfile.js'), { FIGURES } = await open('solid/wardrobe.js');
+    for (const id of FIGURES) for (const name of [id, `${id}.lite`]) { const { nor } = readFigure(gunzipSync(readFileSync(new URL(`../figures/${name}.fig`, import.meta.url)))); let lost = 0; for (let i = 0; i < nor.length; i += 3) if (Math.hypot(nor[i], nor[i + 1], nor[i + 2]) < 60) lost++; assert.equal(lost, 0, `${name}: points facing nowhere`); }
+});
 check('a modelled body asks again for its surface as well as its shape', () => { const s = text('js/solid/figure.js'); assert.match(s, /fetchAll\(at\(`\$\{id\}\.webp`\)/); assert.ok(!/[^.\w]fetch\(/.test(s), 'every request goes through fetch.js'); });
 
 // ---------------------------------------------------------------- journeys

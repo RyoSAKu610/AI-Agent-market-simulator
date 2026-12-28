@@ -1,13 +1,13 @@
-"""1. Words → a turnaround sheet (front left, back right, A-pose, white paper), drawn on this machine.
+"""1. Words → a resident seen from the front (A-pose, white paper), drawn on this machine.
 
-  ZIMAGE_WEIGHTS=<folder of Tongyi-MAI/Z-Image-Turbo> python draw.py sheets.json <out folder> [1280x960] [8]
+  ZIMAGE_WEIGHTS=<folder of Tongyi-MAI/Z-Image-Turbo> python draw.py sheets.json <out folder> [896x1344] [8]
 
 The weights are Apache 2.0. Needs torch, diffusers and transformers; about 14 GB of memory in half precision.
 """
 import sys, json, time, gc, os, torch
 from diffusers import ZImagePipeline, ZImageTransformer2DModel, AutoencoderKL
 from transformers import AutoTokenizer, Qwen3Model
-W=os.environ['ZIMAGE_WEIGHTS']; jobs=json.load(open(sys.argv[1])); out=sys.argv[2]; w,h=map(int,(sys.argv[3:]+['1280x960'])[0].split('x')); steps=int((sys.argv[4:]+['8'])[0]); os.makedirs(out,exist_ok=True); t0=time.time(); say=lambda *a: print(f'{time.time()-t0:6.0f}s',*a,flush=True)
+W=os.environ['ZIMAGE_WEIGHTS']; jobs=json.load(open(sys.argv[1])); out=sys.argv[2]; w,h=map(int,(sys.argv[3:]+['896x1344'])[0].split('x')); steps=int((sys.argv[4:]+['8'])[0]); os.makedirs(out,exist_ok=True); t0=time.time(); say=lambda *a: print(f'{time.time()-t0:6.0f}s',*a,flush=True)
 jobs=[j for j in jobs if not os.path.exists(f"{out}/{j['name']}.png")]
 with torch.inference_mode():
     te=Qwen3Model.from_pretrained(W+'/text_encoder',dtype=torch.bfloat16,low_cpu_mem_usage=True); p=ZImagePipeline(scheduler=None,vae=None,text_encoder=te,tokenizer=AutoTokenizer.from_pretrained(W+'/tokenizer'),transformer=None)

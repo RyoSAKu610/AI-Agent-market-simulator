@@ -1,91 +1,68 @@
-"""4. A mesh + its sheet → a coloured GLB:
+"""4. The result of body.py -> one closed skin of few triangles with one picture on it, as a GLB (feet on 0, 1.75 tall, facing +z).
 
-  python skin.py mesh.npz sheet.png out.glb <three's meshopt_simplifier.module.js> [40000 triangles] [id]
+  python skin.py <out of body.py> <three's meshopt_simplifier.module.js> <out.glb> [40000 triangles] [2048 picture] [plug:x0,x1,y0,y1,side] [deep:.9]
 
-The drawing is first bent gently onto the mesh's outline. Colours are read from the view a surface faces; what neither
-view sees takes the colour of the nearest seen place along the surface. With an id of tools/figures.json, the same goes
-for what lies beside its line down the side. GAP: smallest paper gap (pixels) left out. Then tools/figure.py fits the
-joints. Needs numpy, scipy, opencv, Pillow, xatlas and node.
+Clothes are open at the hem and the sleeve, so what is inside is found by looking round, not by pouring. `plug` closes a hole
+in flat cloth (metres; side 1 the front, -1 the back). Needs numpy, scipy, scikit-image, Pillow, xatlas and node.
 """
-import sys, io, json, struct, subprocess, tempfile, os, numpy as np, cv2, xatlas
+import sys, io, json, struct, subprocess, tempfile, time, numpy as np, xatlas
+from pathlib import Path
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
-mesh, sheet, out, LIB = sys.argv[1:5]; TRIS = int((sys.argv[5:] + ['40000'])[0]); TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'simplify.mjs'); LIB = os.path.abspath(LIB)
-ARG = 6; d = np.load(mesh); V, F = d['v'].astype(float), d['f'].astype(np.int64)
-def pieces(V, F): n, l = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(V),) * 2), False); return n, l[F[:, 0]]
-n, l = pieces(V, F); size = np.bincount(l, minlength=n); F = F[size[l] > .004 * len(F)]; print('pieces', n, 'kept', (size > .004 * size.sum()).sum())
-used = np.unique(F); m = np.full(len(V), -1); m[used] = np.arange(len(used)); V, F = V[used], m[F]
-vol = np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum(); F = F if vol > 0 else F[:, ::-1]
-# a light smoothing (Taubin): takes the grid's steps away, keeps the size
+from skimage.measure import marching_cubes
+DEEP = float(next((q[5:] for q in sys.argv if q.startswith('deep:')), .9)); sys.argv = [q for q in sys.argv if not q.startswith('deep:')]; PLUG = [[float(v) for v in q[5:].split(',')] for q in sys.argv if q.startswith('plug:')]; sys.argv = [q for q in sys.argv if not q.startswith('plug:')]; src, LIB, out = sys.argv[1:4]; TOOL = str(Path(__file__).resolve().parent.parent / 'simplify.mjs'); TRIS, R = [int(v) for v in (sys.argv[4:6] + ['40000', '2048'][len(sys.argv[4:6]):])]; t0 = time.time(); say = lambda *a: print(f'{time.time()-t0:5.0f}s', *a, flush=True)
+m = np.load(src + '.mesh.npz'); x = np.load(src + '.vox.npz'); G = 1024; V0 = (m['v'] + .5) * G; F0 = m['f'].astype(np.int64); vox = x['xyz'].astype(np.int64); rgb = x['rgb'].astype(np.float32); say('surface', len(V0), len(F0), 'voxels', len(vox))
+# ---- what is inside: air that meets the figure whichever way it looks (a sleeve or a hem is open, so a flood would run in)
+lo = (vox.min(0) - 8) // 2 * 2; n = (vox.max(0) + 10 - lo) // 2 * 2; wall = np.zeros(n, bool); wall[tuple((vox - lo).T)] = True; ball = nd.generate_binary_structure(3, 1)
+for x0, x1, y0, y1, side in PLUG:         # a hole in flat cloth (metres on the model; side 1 the front, -1 the back): closed at the depth of the cloth around it
+    H_ = vox[:, 2].max() - vox[:, 2].min(); k_ = H_ / 1.75; cx_ = np.median(vox[:, 0]); a0, a1 = int(cx_ + x0 * k_ - lo[0]), int(cx_ + x1 * k_ - lo[0]); c0, c1 = int(vox[:, 2].min() + y0 * k_ - lo[2]), int(vox[:, 2].min() + y1 * k_ - lo[2])
+    w_ = wall[a0:a1, :, c0:c1]; w_ = w_ if side > 0 else w_[:, ::-1]; D_ = np.where(w_.any(1), w_.argmax(1), 9999).astype(float); ok_ = D_ < np.median(D_) + 25; gx, gz = np.mgrid[:D_.shape[0], :D_.shape[1]]; M_ = np.c_[np.ones(ok_.sum()), gx[ok_], gz[ok_], gx[ok_] ** 2, gx[ok_] * gz[ok_], gz[ok_] ** 2]; r_ = np.ones(ok_.sum(), bool)
+    for _ in range(8): q_ = np.linalg.lstsq(M_[r_], D_[ok_][r_], rcond=None)[0]; e_ = D_[ok_] - M_ @ q_; r_ = np.abs(e_) < max(1.5, 1.5 * np.median(np.abs(e_)))
+    fit = q_[0] + q_[1] * gx + q_[2] * gz + q_[3] * gx ** 2 + q_[4] * gx * gz + q_[5] * gz ** 2; bad = D_ > fit + 3; print('hole of', int(bad.sum()), 'cells closed in', x0, x1, y0, y1); ii, kk = np.nonzero(bad); dd = fit[bad].round().astype(int)
+    for t_ in (0, 1): w_[ii, dd + t_, kk] = True
+half = wall.reshape(n[0] // 2, 2, n[1] // 2, 2, n[2] // 2, 2).any((1, 3, 5)); meets = np.zeros(half.shape, np.uint8); ways = [d for d in np.ndindex(3, 3, 3) if d != (1, 1, 1)]
+for d in ways:
+    d = [v - 1 for v in d]; ax = next(i for i in range(3) if d[i]); h = np.moveaxis(half, ax, 0); c = np.moveaxis(meets, ax, 0); rest = [d[i] for i in range(3) if i != ax]; hit = np.zeros(h.shape[1:], bool)
+    for k in (range(len(h)) if d[ax] > 0 else range(len(h) - 1, -1, -1)):
+        for j, r in enumerate(rest):
+            if r: hit = np.roll(hit, r, j); hit[(slice(None),) * j + (0 if r > 0 else -1,)] = False
+        hit = hit | h[k]; c[k] += hit
+free = (~half).astype(np.float32); seen_ = nd.gaussian_filter(meets * free, 2.5) / nd.gaussian_filter(free, 2.5).clip(1e-3) / len(ways); inside = (seen_ > .82) & ~half                      # smoothed, so that an opening is closed by an even skin
+fat = nd.binary_dilation(half, ball, iterations=5); lab, k = nd.label(~fat); air = lab == lab[0, 0, 0]; air = nd.binary_dilation(air, ball, iterations=6, mask=~half); inside &= ~air | (seen_ > DEEP); del fat, air, free, lab, seen_;           # an open hem lets the air in, but what is walled in on nearly every side is body all the same
+lab, k = nd.label(inside); size = np.bincount(lab.ravel()); size[0] = 0; inside = (size > 400)[lab]; del lab, meets
+up = lambda a: a.repeat(2, 0).repeat(2, 1).repeat(2, 2); inside = nd.binary_dilation(up(inside), ball, iterations=3, mask=~wall & up(half) | up(inside)); solid = wall | inside; del half, inside, wall
+solid = nd.binary_closing(solid, ball, iterations=2) | solid; air, k = nd.label(~solid); solid = air != air[0, 0, 0]; del air
+lab, k = nd.label(solid, np.ones((3, 3, 3))); size = np.bincount(lab.ravel()); size[0] = 0; keep = size > .002 * size.sum(); solid = keep[lab]; del lab; say('solid', round(solid.mean(), 3), 'pieces', k, 'kept', int(keep.sum()))
+V, F, _, _ = marching_cubes(nd.gaussian_filter(solid.astype(np.float32), .9), .5); V = V + lo + .5; del solid; F = F[:, ::-1].astype(np.int64)
+# ---- back onto the surface TRELLIS made, where that is close
+def normals(V, F): fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.stack([np.bincount(F.ravel(), np.repeat(fn[:, c], 3), len(V)) for c in range(3)], 1); return N / np.linalg.norm(N, axis=1)[:, None].clip(1e-12)
+if np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() < 0: F = F[:, ::-1]
+tree = cKDTree(V0); O = normals(V, F); d, i = tree.query(V + O, workers=-1); step = ((V0[i] - V) * O).sum(1); near = (d < 2.6) & (np.abs(step) < 1.6); V = V + O * np.where(near, .9 * step, 0)[:, None]        # only in or out, and to the outer face of thin cloth
 E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); A = coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (len(V),) * 2).tocsr(); deg = np.asarray(A.sum(1)).clip(1)
-for k in range(6): V = V + .5 * (A @ V / deg - V); V = V - .53 * (A @ V / deg - V)
+for k in range(4): V = V + .5 * (A @ V / deg - V); V = V - .53 * (A @ V / deg - V)
+if np.einsum('ij,ij->i', V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() < 0: F = F[:, ::-1]
+NV = normals(V, F); say('skin', len(V), len(F), 'on the surface', round(near.mean(), 3))
+# ---- fewer triangles; the head is blown up for the count, so that it keeps more of them
+Z = V[:, 2]; top = Z.max(); H = top - Z.min(); head = np.clip((Z - (top - .19 * H)) / (.03 * H), 0, 1); c = V[Z > top - .16 * H].mean(0); big = c + (V - c) * (1 + .9 * head)[:, None]
 with tempfile.TemporaryDirectory() as t:
-    V.astype('<f4').tofile(t + '/p'); F.astype('<u4').tofile(t + '/i'); print(subprocess.run(['node', TOOL, LIB, t + '/p', t + '/i', str(TRIS), t + '/o'], check=True, capture_output=True, text=True).stdout.strip()); F = np.fromfile(t + '/o', '<u4').reshape(-1, 3).astype(np.int64)
-used = np.unique(F); m = np.full(len(V), -1); m[used] = np.arange(len(used)); V, F = V[used], m[F]
-fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V); [np.add.at(N, F[:, k], fn) for k in range(3)]; N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-12)
-# ---- views
-g = np.asarray(Image.open(sheet).convert('RGBA')).astype(int); bg = np.median(np.r_[g[:8].reshape(-1, 4), g[:, :8].reshape(-1, 4)], 0); far = np.abs(g[..., :3] - bg[:3]).max(2) > 16 if g[..., 3].min() > 250 else g[..., 3] > 100
-# paper that only touches the figure's inside (white clothes) belongs to it
-lab, k = nd.label(~far); edge = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]); mask = nd.binary_opening(~np.isin(lab, edge[edge > 0]), iterations=1); lab, k = nd.label(nd.binary_dilation(mask, iterations=6)); sz = nd.sum(mask, lab, range(1, k + 1)); big = sorted([i + 1 for i in np.argsort(-np.array(sz))[:2] if sz[i] > .25 * max(sz)], key=lambda i: nd.center_of_mass(lab == i)[1])
-views = []
-for i in big: q = mask & (lab == i); ys, xs = np.nonzero(q); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; views.append((g[y0:y1, x0:x1, :3].astype(np.uint8), q[y0:y1, x0:x1])); print('view', x1 - x0, y1 - y0)
-# ---- the mesh seen from the front and from behind, at H pixels tall
-H = 1024; lo, hi = V.min(0), V.max(0); K = (H - 1) / (hi[1] - lo[1]); PAD = 40
-def look(sign):
-    w = int((hi[0] - lo[0]) * K) + 1; x = (V[:, 0] - lo[0]) * K if sign > 0 else (hi[0] - V[:, 0]) * K; P = np.c_[x + PAD, (hi[1] - V[:, 1]) * K + PAD]; Z = np.full((H + 2 * PAD, w + 2 * PAD), -9., np.float32); z = V[:, 2] * sign
-    for f in F:   # a true depth map: each triangle's depth at each pixel it covers
-        a, b, c = P[f]; x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1; den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-        if abs(den) < 1e-6: continue
-        gx = np.arange(x0, x1)[None]; gy = np.arange(y0, y1)[:, None]; u = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / den; v = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / den; t = 1 - u - v
-        box = Z[y0:y1, x0:x1]; box[:] = np.where((u >= -.02) & (v >= -.02) & (t >= -.02), np.maximum(box, u * z[f[0]] + v * z[f[1]] + t * z[f[2]]), box)
-    return P, Z
-def rim(b):
-    """the outline's points and which way each faces"""
-    s = nd.gaussian_filter(b.astype(np.float32), 2.5); gy, gx = np.gradient(s); y, x = np.nonzero(b & ~nd.binary_erosion(b)); n = -np.c_[gx[y, x], gy[y, x]]; return np.c_[x, y].astype(np.float32), n / np.linalg.norm(n, axis=1)[:, None].clip(1e-6)
-def fit(img, q, Z):
-    """bend the drawing onto the mesh's outline: same box first, then each stretch of the mesh's outline is drawn to the
-    nearest stretch of the drawing's that faces the same way, gently and in ever finer steps, so the inside only follows"""
-    M = Z > -8; ys, xs = np.nonzero(M); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; sz = (x1 - x0, y1 - y0); put = lambda a, o: (o.__setitem__((slice(y0, y1), slice(x0, x1)), a), o)[1]
-    # paper shut in between an arm and the body is not the figure's: it is truly paper, where white cloth is a little grey
-    lab, k = nd.label((np.abs(img.astype(int) - bg[:3]).max(2) <= 16) & q); least = float(os.environ.get('GAP', 50)) * (img.shape[0] / 920) ** 2
-    for c in range(1, k + 1): r = lab == c; q = q & ~nd.binary_dilation(r) if r.sum() >= least and np.abs(img[r].mean(0) - bg[:3]).max() <= 5 else q
-    core = nd.binary_erosion(q, iterations=max(2, round(img.shape[0] / 230))); im = nd.distance_transform_edt(~core, return_indices=True, return_distances=False); full = img[im[0], im[1]]
-    I = put(cv2.resize(full, sz, interpolation=cv2.INTER_AREA if img.shape[0] > sz[1] else cv2.INTER_CUBIC), np.zeros(M.shape + (3,), np.uint8)); Q = put(cv2.resize(q.astype(np.uint8) * 255, sz), np.zeros(M.shape, np.uint8)); near = nd.distance_transform_edt(Q < 128, return_indices=True, return_distances=False); I = I[near[0], near[1]]
-    shut = lambda b: nd.binary_closing(np.pad(b, 9), iterations=7)[9:-9, 9:-9]; (p, n), (t, tn) = rim(shut(M)), rim(shut(Q > 128));   # narrow gaps are no outline
-    tree = cKDTree(np.c_[t, tn * 40]); yy, xx = np.mgrid[:M.shape[0], :M.shape[1]].astype(np.float32); D = np.zeros(M.shape + (2,), np.float32); px, py = p.astype(int).T
-    for s in (90, 60, 40, 28, 20, 14, 10, 10):
-        at = p + D[py, px]; d, k = tree.query(np.c_[at, n * 40]); r = t[k] - at; ok = d < max(24, min(60, s)); w = np.zeros(M.shape, np.float32); w[py[ok], px[ok]] = 1; f = np.zeros(M.shape + (2,), np.float32); f[py[ok], px[ok]] = r[ok]
-        g = cv2.GaussianBlur(w, (0, 0), s); D += .8 * cv2.GaussianBlur(f, (0, 0), s) / (g + .15 * g[py, px].mean())[..., None]
-    J = cv2.remap(I, xx + D[..., 0], yy + D[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); R = cv2.remap(Q, xx + D[..., 0], yy + D[..., 1], cv2.INTER_LINEAR) > 128; o = lambda b: round((M & b).sum() / (M | b).sum(), 3); print('outline overlap before', o(Q > 128), 'after', o(R), 'largest move', round(float(np.linalg.norm(D[M], axis=1).max()), 1)); return J
-PF, ZF = look(1); PB, ZB = look(-1); IF = fit(*views[0], ZF); IB = fit(*views[1], ZB) if len(views) > 1 else fit(views[0][0][:, ::-1], views[0][1][:, ::-1], ZB)
-# ---- unwrap and bake
-vm, idx, uv = xatlas.parametrize(V.astype(np.float32), F.astype(np.uint32), N.astype(np.float32)); vm = vm.astype(int); idx = idx.astype(int); R = 1024; T = np.full((R, R), -1, np.int32); uvp = uv * (R - 1)
-for i, t in enumerate(uvp[idx]): cv2.fillConvexPoly(T, np.round(t).astype(np.int32), i)
-ty, tx = np.nonzero(T >= 0); tri = T[ty, tx]; a, b, c = [uvp[idx[tri, k]] for k in range(3)]; p = np.c_[tx, ty]; den = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); den = np.where(np.abs(den) < 1e-9, 1e-9, den); w0 = ((b[:, 1] - c[:, 1]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 1])) / den; w1 = ((c[:, 1] - a[:, 1]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 1])) / den; w = np.clip(np.c_[w0, w1, 1 - w0 - w1], 0, 1); w /= w.sum(1, keepdims=True)
-vi = vm[idx[tri]]; X = np.einsum('ij,ijk->ik', w, V[vi]); Nn = np.einsum('ij,ijk->ik', w, N[vi]); Nn /= np.linalg.norm(Nn, axis=1)[:, None].clip(1e-9)
-def read(q, z, n, Z, I, sign):
-    x, y = q.T; col = np.stack([nd.map_coordinates(I[..., k].astype(np.float32), [y, x], order=1, mode='nearest') for k in range(3)], 1); seen = z * sign > nd.map_coordinates(nd.maximum_filter(Z, 5), [y, x], order=0) - .006 - .004 / np.abs(n).clip(.2)
-    ledge = lambda r: nd.maximum_filter(Z, r) - nd.minimum_filter(np.where(Z < -8, 9, Z), r) > .055; step = ledge(9)   # beside a step in depth the drawing may show the other side
-    if 'jaw' in FIG: a, b, r = FIG['jaw']; h = 1.75 - (np.arange(len(Z)) - PAD) / K * 1.75 / (hi[1] - lo[1]); step |= ledge(r) & ((h > a) & (h < b))[:, None]   # a wider berth where hair frames the jaw
-    seen &= ~nd.map_coordinates(step.astype(np.uint8), [y, x], order=0).astype(bool); return col, np.where(seen, (n * sign).clip(0), 0)
-FIG = json.load(open(os.environ.get('FIGURES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figures.json')))[sys.argv[ARG]] if len(sys.argv) > ARG else {}
-def by(P3):   # beside the line down the side a skirt and a sleeve lie too close in the drawing to tell apart
-    if 'side' not in FIG: return np.zeros(len(P3), bool)
-    k = 1.75 / (hi[1] - lo[1]); y = (P3[:, 1] - lo[1]) * k; ys, xs = zip(*FIG['side']); return (np.abs(np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k - np.interp(y, ys, xs)) < FIG.get('edge', .03)) & (y > ys[0] - .15) & (y < 1.12)
-def flat(P3, n):   # "flat" [from, to, half-width, z]: a face under a fringe takes the front view as it is, whatever way a spot looks
-    if 'flat' not in FIG: return np.zeros(len(P3), bool)
-    k = 1.75 / (hi[1] - lo[1]); a, b, r, z = FIG['flat']; y = (P3[:, 1] - lo[1]) * k; return (y > a) & (y < b) & (np.abs(P3[:, 0] - (lo[0] + hi[0]) / 2) * k < r) & ((P3[:, 2] - (lo[2] + hi[2]) / 2) * k > z)
-def both(qf, qb, P3, n, F_, B_): z = P3[:, 2]; cf, wf = read(qf, z, n, ZF, F_, 1); wf = np.where(flat(P3, n), 1, wf); cb, wb = read(qb, z, n, ZB, B_, -1); return np.where((wf >= wb)[:, None], cf, cb), np.maximum(wf, wb) * ~by(P3)
-at = lambda A: np.einsum('ij,ijk->ik', w, A[vi]); col, good = both(at(PF), at(PB), X, Nn[:, 2], IF, IB); sure = good > .2
-# what neither view sees: the colour of the nearest seen place along the surface itself, so a cheek never takes the hair's in front of it
-vc, vg = both(PF, PB, V, N[:, 2], cv2.medianBlur(IF, 17), cv2.medianBlur(IB, 17)); E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); far = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) * (1 + 2 * np.linalg.norm(N[E[:, 0]] - N[E[:, 1]], axis=1)) + 1e-6
-src = np.nonzero(vg > .4)[0]; dist, _, frm = dijkstra(coo_matrix((far, E.T), (len(V),) * 2).tocsr(), directed=False, indices=src, min_only=True, return_predecessors=True); lost = frm < 0; kin = cKDTree(V[src]).query(V[lost])[1]; frm = np.where(lost, 0, frm); frm[lost] = src[kin]; vc = vc[frm]
-col[~sure] = at(vc)[~sure]; print('read directly', round(sure.mean(), 3))
-tex = np.zeros((R, R, 3), np.uint8); tex[ty, tx] = col.clip(0, 255); hole = np.ones((R, R), bool); hole[ty, tx] = False; im = nd.distance_transform_edt(hole, return_indices=True, return_distances=False); tex = tex[im[0], im[1]]
-buf = io.BytesIO(); Image.fromarray(tex).save(buf, 'PNG'); img = buf.getvalue(); s = 1.75 / (hi[1] - lo[1]); P = ((V - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * s)[vm].astype('<f4'); parts = [P.tobytes(), N[vm].astype('<f4').tobytes(), uv.astype('<f4').tobytes(), idx.astype('<u4').tobytes(), img + b'\0' * (-len(img) % 4)]; off = np.cumsum([0] + [len(q) for q in parts]).tolist()
+    (big / G).astype('<f4').tofile(t + '/p'); F.astype('<u4').tofile(t + '/i'); print(subprocess.run(['node', TOOL, LIB, t + '/p', t + '/i', str(TRIS), t + '/o'], check=True, capture_output=True, text=True).stdout.strip()); F = np.fromfile(t + '/o', '<u4').reshape(-1, 3).astype(np.int64)
+used, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); V, N, big = V[used], NV[used], big[used]
+fN = normals(V, F); turned = ((fN * N).sum(1) < .5) & (np.linalg.norm(fN, axis=1) > .9); N[turned] = fN[turned]; none_ = np.linalg.norm(N, axis=1) < .9; N[none_] = N[np.nonzero(~none_)[0][cKDTree(V[~none_]).query(V[none_])[1]]] if none_.any() else N[none_]; assert (np.linalg.norm(N, axis=1) > .9).all(); say('directions mended at the edges of thin cloth:', int(turned.sum()), 'of', len(N))
+# ---- laid flat, the head larger
+vm, idx, uv = xatlas.parametrize(big.astype(np.float32), F.astype(np.uint32)); idx = idx.astype(np.int64); say('laid flat', len(V), '->', len(vm))
+at = uv * R - .5; T = at[idx]; a, b, cc = T[:, 0], T[:, 1], T[:, 2]; px, py, ti, wt = [], [], [], []; mn = np.ceil(T.min(1) - .01).astype(int).clip(0); mx = np.floor(T.max(1) + .01).astype(int).clip(max=R - 1); den = (b[:, 0] - a[:, 0]) * (cc[:, 1] - a[:, 1]) - (cc[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1]); sz = (mx - mn + 1).clip(0); cnt = sz.prod(1); cnt[np.abs(den) < 1e-9] = 0
+q = np.repeat(np.arange(len(T)), cnt); o = np.arange(len(q)) - np.repeat(np.cumsum(cnt) - cnt, cnt); X = mn[q, 0] + o % sz[q, 0].clip(1); Y = mn[q, 1] + o // sz[q, 0].clip(1)
+w1 = ((X - a[q, 0]) * (cc[q, 1] - a[q, 1]) - (cc[q, 0] - a[q, 0]) * (Y - a[q, 1])) / den[q]; w2 = ((b[q, 0] - a[q, 0]) * (Y - a[q, 1]) - (X - a[q, 0]) * (b[q, 1] - a[q, 1])) / den[q]; ok = (w1 > -.02) & (w2 > -.02) & (w1 + w2 < 1.02); q, X, Y, w1, w2 = q[ok], X[ok], Y[ok], w1[ok], w2[ok]; W = np.stack([1 - w1 - w2, w1, w2], 1); vi = vm[idx[q]]
+P = np.einsum('ij,ijk->ik', W, V[vi]); Q = np.einsum('ij,ijk->ik', W, N[vi]); Q /= np.linalg.norm(Q, axis=1)[:, None].clip(1e-9)
+# each spot takes the colour of the coloured voxels around it: first onto the true surface, then the nearest few by distance
+s = V0[tree.query(P + 1. * Q, workers=-1)[1]]; along = ((s - P) * Q).sum(1); P2 = P + Q * along.clip(-3, 3)[:, None]; d, i = cKDTree(vox + .5).query(P2, k=8, workers=-1); w = np.exp(-(d / .62) ** 2) + 1e-9; col = (rgb[i] * w[..., None]).sum(1) / w.sum(1)[:, None]; say('coloured', len(P), 'spots; typical distance', round(float(np.median(d[:, 0])), 2))
+tex = np.zeros((R, R, 3), np.uint8); tex[Y, X] = col.round().clip(0, 255); hole = np.ones((R, R), bool); hole[Y, X] = False; im = nd.distance_transform_edt(hole, return_indices=True, return_distances=False); tex = tex[im[0], im[1]]
+# ---- z up, facing -y  ->  y up, facing +z
+turn = lambda A: np.stack([A[:, 0], A[:, 2], -A[:, 1]], 1); V, N = turn(V), turn(N); lo, hi = V.min(0), V.max(0); mid = [np.median(V[:, 0]), lo[1], np.median(V[:, 2])]; V = (V - mid) * 1.75 / (hi[1] - lo[1])
+buf = io.BytesIO(); Image.fromarray(tex).save(buf, 'PNG'); img = buf.getvalue(); parts = [V[vm].astype('<f4').tobytes(), N[vm].astype('<f4').tobytes(), uv.astype('<f4').tobytes(), idx.astype('<u4').tobytes(), img + b'\0' * (-len(img) % 4)]; off = np.cumsum([0] + [len(p) for p in parts]).tolist(); n = len(vm); p = V[vm]
+acc = lambda i, t, c, y, **k: {'bufferView': i, 'componentType': t, 'count': c, 'type': y, **k}
 J = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1, 'TEXCOORD_0': 2}, 'indices': 3, 'material': 0}]}], 'materials': [{'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': 1}}], 'textures': [{'source': 0}], 'images': [{'bufferView': 4, 'mimeType': 'image/png'}], 'buffers': [{'byteLength': off[-1]}],
-     'bufferViews': [{'buffer': 0, 'byteOffset': off[i], 'byteLength': len(q)} for i, q in enumerate(parts)], 'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': len(P), 'type': 'VEC3', 'min': P.min(0).tolist(), 'max': P.max(0).tolist()}, {'bufferView': 1, 'componentType': 5126, 'count': len(P), 'type': 'VEC3'}, {'bufferView': 2, 'componentType': 5126, 'count': len(P), 'type': 'VEC2'}, {'bufferView': 3, 'componentType': 5125, 'count': idx.size, 'type': 'SCALAR'}]}
-h = json.dumps(J).encode(); h += b' ' * (-len(h) % 4); body = b''.join(parts); open(out, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(h) + len(body)) + struct.pack('<II', len(h), 0x4E4F534A) + h + struct.pack('<II', len(body), 0x004E4942) + body); print(out, len(P), idx.shape, 'height', round(float(P[:, 1].max()), 3))
+     'bufferViews': [{'buffer': 0, 'byteOffset': off[i], 'byteLength': len(q)} for i, q in enumerate(parts)], 'accessors': [acc(0, 5126, n, 'VEC3', min=p.min(0).tolist(), max=p.max(0).tolist()), acc(1, 5126, n, 'VEC3'), acc(2, 5126, n, 'VEC2'), acc(3, 5125, idx.size, 'SCALAR')]}
+h = json.dumps(J).encode(); h += b' ' * (-len(h) % 4); body = b''.join(parts); open(out, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(h) + len(body)) + struct.pack('<II', len(h), 0x4E4F534A) + h + struct.pack('<II', len(body), 0x004E4942) + body); say(out, n, idx.shape)
