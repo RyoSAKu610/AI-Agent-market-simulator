@@ -1,0 +1,176 @@
+/* 江戸前 Edomae — the card sits on one fixed page background that never changes
+   with the time of day; everything inside the card is ink on paper. */
+:root { --page: #ebe8e2; --page-ink: #2a2622; --mincho: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--page-ink); overflow-x: hidden; }
+body { min-height: 100vh; min-height: 100dvh; font: 15px/1.6 var(--mincho); display: flex; flex-direction: column; align-items: center;
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+
+.page-head { width: min(1180px, 100%); display: grid; grid-template-columns: 1fr; gap: 2px; margin-bottom: 10px; }
+.page-head h1 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); font-weight: 700; letter-spacing: .08em; line-height: 1.2; }
+.page-head h1 span { font-size: .5em; letter-spacing: .14em; margin-left: .4em; opacity: .7; }
+.page-head .lead { margin: 0; font-size: 13px; max-width: 64em; opacity: .85; }
+.page-head .lead span { display: block; font-size: 12px; opacity: .75; }
+.page-head .lead-short { display: none; margin: 0; font-size: 12px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back { color: var(--page-ink); text-decoration: none; font-size: 13px; opacity: .8; }
+.back span { font-size: 11px; opacity: .7; }
+.back:hover { opacity: 1; text-decoration: underline; }
+
+main { width: min(1180px, 100%); display: flex; flex-direction: column; align-items: center; flex: 1 1 auto; min-height: 0; }
+.card {
+  position: relative; width: 100%; aspect-ratio: 1.86 / 1; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px);
+  border-radius: 18px; overflow: hidden; isolation: isolate; touch-action: none; outline: none;
+  background: var(--paper, #fdfcf8); --ink: #1c1c1c;
+  box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 0 0 1px rgba(40,34,26,.10), 0 18px 50px -18px rgba(40,34,26,.35), 0 4px 14px -6px rgba(40,34,26,.18);
+  cursor: grab;
+}
+.card:focus-visible { box-shadow: 0 0 0 2px #2a2622, 0 18px 50px -18px rgba(40,34,26,.35); }
+.card.dragging, .card.dragging * { cursor: grabbing !important; }
+/* a phone held upright: the card takes the rest of the screen under a short header */
+@media (max-aspect-ratio: 1/1) {
+  body { height: 100vh; height: 100dvh; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .card { aspect-ratio: auto; flex: 1 1 auto; height: auto; min-height: 320px; max-height: none; }
+}
+/* phones (upright or on their side): title and one short line */
+@media (max-width: 600px), (max-height: 500px) {
+  .page-head { margin-bottom: 8px; gap: 0; }
+  .page-head .lead { display: none; }
+  .page-head .lead-short { display: block; }
+  .page-head h1 { font-size: 22px; }
+  .back { font-size: 12px; }
+}
+/* a phone on its side: the card fills the height */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  body { height: 100vh; height: 100dvh; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .page-head { display: flex; align-items: baseline; gap: 14px; }
+  .page-head h1 { font-size: 18px; }
+  .card { aspect-ratio: auto; flex: 1 1 auto; max-height: none; }
+}
+#stage, #stage svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+#stage svg .pp { fill: var(--paper, #fdfdfc); }
+#stage svg .pp-stroke { stroke: var(--paper, #fdfdfc); }
+#stage svg .glow { mix-blend-mode: screen; pointer-events: none; }
+#stage svg .sign, #stage svg .toy { cursor: pointer; }
+#stage svg .sign:hover path:first-of-type { stroke-width: 1.3; }
+
+.hud { position: absolute; color: var(--ink); pointer-events: none; font-family: var(--mincho); margin: 0; text-shadow: 0 0 4px var(--paper, #fdfcf8), 0 0 8px var(--paper, #fdfcf8); }
+.hud-clock { left: 10px; top: 10px; letter-spacing: .06em; max-width: calc(100% - 20px); padding: 4px 10px 5px; border-radius: 10px; background: color-mix(in srgb, var(--paper, #fdfcf8) 78%, transparent); }
+.hud-clock p { margin: 0; }
+.hud-clock b { font-weight: 700; font-size: clamp(14px, 1.6vw, 18px); }
+.hud-clock span { margin-left: .6em; font-size: clamp(11px, 1.2vw, 14px); opacity: .85; }
+.hud-place { font-size: clamp(13px, 1.5vw, 17px); font-weight: 600; letter-spacing: .2em; margin-top: 2px !important; transition: opacity .4s; }
+.hud-sub { font-size: clamp(10px, 1vw, 12px); letter-spacing: .06em; opacity: .6; max-width: min(46vw, 520px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hint { right: 2.2%; top: 3.2%; font-size: 11px; opacity: .5; white-space: nowrap; transition: opacity 1.2s; letter-spacing: .04em; }
+#hint.gone { opacity: 0; }
+
+.caption {
+  position: absolute; left: 2.2%; bottom: 3%; max-width: min(340px, 80%); padding: 10px 30px 10px 12px;
+  color: var(--ink); background: color-mix(in srgb, var(--paper, #fdfcf8) 88%, transparent);
+  border: 1px solid var(--ink); border-radius: 3px 10px 4px 9px; font-size: 12.5px; line-height: 1.45; display: grid; gap: 2px;
+}
+.caption[hidden] { display: none; }
+.caption b { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.caption .cap-trait { font-size: 11.5px; font-weight: 600; opacity: .8; padding-right: 22px; }
+.caption .cap-trait:empty { display: none; }
+.caption .cap-line, .caption .cap-where { white-space: pre-line; }
+.caption .cap-where { opacity: .75; font-size: 11.5px; }
+.caption a { color: var(--ink); font-weight: 600; margin-top: 2px; }
+.caption button { position: absolute; right: 4px; top: 2px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 18px; cursor: pointer; padding: 2px 6px; }
+
+
+@media (max-width: 600px) {
+  body { padding: 10px 8px 16px; }
+  .page-head .lead { font-size: 12px; }
+  .hud-sub { max-width: calc(100vw - 60px); }
+  #hint { top: auto; right: 0; left: 0; bottom: 3%; text-align: center; }
+  .caption { left: 3%; right: 3%; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hud-place, #hint { transition: none; } }
+.caption a[hidden] { display: none; }
+
+/* materials (js/materials.js): each shape is filled by what it is made of */
+.m-tile { fill: var(--m-tile); }
+.m-tileD { fill: var(--m-tileD); }
+.m-plaster { fill: var(--m-plaster); }
+.m-kuro { fill: var(--m-kuro); }
+.m-kuroL { fill: var(--m-kuroL); }
+.m-wood { fill: var(--m-wood); }
+.m-woodD { fill: var(--m-woodD); }
+.m-itago { fill: var(--m-itago); }
+.m-tsuchi { fill: var(--m-tsuchi); }
+.m-room { fill: var(--m-room); }
+.m-road { fill: var(--m-road); }
+.m-earth { fill: var(--m-earth); }
+.m-stone { fill: var(--m-stone); }
+.m-stoneD { fill: var(--m-stoneD); }
+.m-water { fill: var(--m-water); }
+.m-waterD { fill: var(--m-waterD); }
+.m-leaf { fill: var(--m-leaf); }
+.m-pine { fill: var(--m-pine); }
+.m-straw { fill: var(--m-straw); }
+.m-ai { fill: var(--m-ai); }
+.m-shu { fill: var(--m-shu); }
+.m-lit { fill: var(--m-lit); }
+.m-foam { fill: var(--m-foam); }
+.m-yama { fill: var(--m-yama); }
+.m-yamaD { fill: var(--m-yamaD); }
+.m-moss { fill: var(--m-moss); }
+.m-leafD { fill: var(--m-leafD); }
+.m-aki { fill: var(--m-aki); }
+.m-sakura { fill: var(--m-sakura); }
+.m-sakuraD { fill: var(--m-sakuraD); }
+.m-brick { fill: var(--m-brick); }
+.m-cream { fill: var(--m-cream); }
+.m-sand { fill: var(--m-sand); }
+.m-gold { fill: var(--m-gold); }
+.m-goldD { fill: var(--m-goldD); }
+.m-glass { fill: var(--m-glass); }
+.m-iron { fill: var(--m-iron); }
+.m-copper { fill: var(--m-copper); }
+.m-snow { fill: var(--m-snow); }
+.m-coral { fill: var(--m-coral); }
+.m-teal { fill: var(--m-teal); }
+.m-lilac { fill: var(--m-lilac); }
+.m-beni { fill: var(--m-beni); }
+.m-neonP { fill: var(--m-neonP); }
+.m-neonC { fill: var(--m-neonC); }
+.m-neonY { fill: var(--m-neonY); }
+.m-neonG { fill: var(--m-neonG); }
+.shade { fill: #2a1f4a; stroke: none; opacity: calc(.10 + .16 * var(--sun, 0)); }
+.washed-in .wash { display: none; }
+
+/* the view in the round (js/solid/): a canvas, the words over it, the gold clouds between places */
+.card.solid { --paper: #fbf5e6; --ink: #1d1610; background: #d3a340; }
+.card.solid #stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.card.solid #stage { position: absolute; inset: 0; touch-action: none; }
+.card.solid #stage svg.words { pointer-events: none; overflow: hidden; color: #1d1610; }
+.card.solid #stage svg.words .toy { pointer-events: auto; }
+.words .amount { font: 700 15px var(--mincho); fill: #fff3cf; stroke: #3a2410; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; letter-spacing: .06em; }
+.card.solid .hud { z-index: 3; } .card.solid .hud-clock { background: rgba(251, 245, 230, .82); text-shadow: none; }
+.card.solid #hint { opacity: .95; background: rgba(251, 245, 230, .82); text-shadow: none; padding: 3px 10px; border-radius: 9px; } .card.solid #hint.gone { opacity: 0; }
+.card.solid .caption { z-index: 4; background: rgba(251, 245, 230, .94); max-height: 58%; overflow: auto; }
+.veil { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.veil.shut { pointer-events: auto; }
+.veil .bank { position: absolute; top: -2%; height: 104%; width: 74%; transition: transform .72s cubic-bezier(.45, .05, .25, 1); filter: drop-shadow(0 4px 14px rgba(70, 40, 5, .45)); }
+.veil .left { left: 0; transform: translateX(-108%); } .veil .right { right: 0; transform: translateX(108%) scaleX(-1); }
+.veil.shut .left { transform: none; } .veil.shut .right { transform: scaleX(-1); }
+.veil-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; padding: 18px 30px; min-width: 200px; max-width: 86%; text-align: center; background: #fbf5e6; color: #2a1a0c; border: 1px solid #8a6420; border-radius: 4px; box-shadow: 0 0 0 4px #fbf5e6, 0 0 0 5px #8a6420, 0 10px 30px rgba(60, 34, 4, .35); opacity: 0; transition: opacity .3s; }
+.veil.shut .veil-note { opacity: 1; transition-delay: .25s; }
+.veil-note b { font-size: clamp(20px, 3vw, 30px); letter-spacing: .22em; margin-right: -.22em; } .veil-note span { font-size: 13px; opacity: .8; }
+.veil-note i { display: block; width: 150px; height: 2px; background: #a8322c; transform-origin: left; transform: scaleX(0); transition: transform .2s; }
+.sorry { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: #fbf5e6; color: #2a1a0c; }
+.sorry b { font-size: 20px; } .sorry p { margin: 0; max-width: 34em; font-size: 14px; } .sorry a { color: #8a2a1c; font-weight: 700; }
+.views { margin: 0; font-size: 12px; } .views a { color: var(--page-ink); opacity: .75; } .views a[hidden] { display: none; } .views span { opacity: .7; }
+.places { width: 100%; display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: thin; position: relative; flex: none; }
+.places[hidden] { display: none; }
+.credit { margin: 2px 0 0; width: min(1180px, 100%); font-size: 10px; line-height: 1.4; text-align: right; opacity: .7; flex: none; } .credit a { color: inherit; }
+html:not([data-view="solid"]) .credit { display: none; }
+.places a { flex: none; padding: 7px 12px; min-height: 34px; border-radius: 17px; border: 1px solid rgba(42, 38, 34, .28); color: var(--page-ink); text-decoration: none; font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.places small { margin-left: 5px; font-size: 11px; color: #9a3324; } .places a[aria-current] small { color: #ffe2c4; } .places small:empty { display: none; }
+.places a:hover { background: rgba(42, 38, 34, .07); } .places a[aria-current] { background: #8a2a1c; border-color: #8a2a1c; color: #fff8ea; font-weight: 600; }
+.places a:focus-visible { outline: 2px solid #2a2622; outline-offset: 2px; }
+html[data-view="solid"] .card { max-height: calc(100dvh - 205px); }
+@media (max-aspect-ratio: 1/1) { html[data-view="solid"] .card { max-height: none; } }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) { .places, .views { display: none; } html[data-view="solid"] .card { max-height: none; } }
+@media (max-width: 600px) { .page-head { position: relative; } .views { position: absolute; right: 0; top: 0; } }
+@media (prefers-reduced-motion: reduce) { .veil .bank { transition: none; } }
