@@ -5,6 +5,8 @@
 
   x0,y0,x1,y1>cx,cy,sx,sy    a box of the drawing (its own pixels) goes to cx,cy on the model, sx and sy times as large;
                              with ! at the end whole, without it only its lines, in the model's own tone
+  eye:s,cx,cy,near,tilt      where the drawing was seen from; found and told when it is not given, and then worth keeping:
+                             the places below are measured with it
   dab:cx,cy,rx,ry,qx,qy      a place on the face takes the tone found at qx,qy
   weave:<kind>,…             cloth, all round, in metres on the model
   over:<picture>             a picture as the drawing's eye sees it (pins.py)
@@ -37,13 +39,13 @@ def cam(p, S):
 L = 360 / h; small = cv2.resize(A.astype(np.uint8), (int(w * L), 360), interpolation=cv2.INTER_AREA) > 0; pick = np.random.default_rng(0).choice(len(S), 250000)
 def miss(p):
     x, y, _ = cam(p, S[pick]); x, y = (x * L).astype(int), (y * L).astype(int); ok = (x >= 0) & (y >= 0) & (x < small.shape[1]) & (y < 360); m = np.zeros(small.shape, np.uint8); m[y[ok], x[ok]] = 1; m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0; return 1 - (m & small).sum() / (m | small).sum()
-p0 = np.array([1, (xs.min() + xs.max()) / 2 / w, (ys.min() + ys.max()) / 2 / h, .15, 0]); best = minimize(miss, p0, method='Nelder-Mead', options=dict(initial_simplex=p0 + np.vstack([np.zeros(5), np.diag([.03, .02, .02, .15, .05])]), maxiter=130)); say('outline overlap', round(1 - best.fun, 4), best.x.round(3))
-x, y, dep = cam(best.x, S); xi, yi = x.round().astype(int).clip(0, w - 1), y.round().astype(int).clip(0, h - 1)
+p0 = np.array([1, (xs.min() + xs.max()) / 2 / w, (ys.min() + ys.max()) / 2 / h, .15, 0]); EYE = told('eye'); best = np.array([float(v) for v in EYE[0]]) if EYE else minimize(miss, p0, method='Nelder-Mead', options=dict(initial_simplex=p0 + np.vstack([np.zeros(5), np.diag([.03, .02, .02, .15, .05])]), maxiter=130)).x; say('outline overlap', round(1 - miss(best), 4), 'eye:' + ','.join(f'{v:.4f}' for v in best))
+x, y, dep = cam(best, S); xi, yi = x.round().astype(int).clip(0, w - 1), y.round().astype(int).clip(0, h - 1)
 def cells(Q, mx_, my_):                  # every whole point inside every triangle: which triangle, where, and its three shares
     a, c, d = Q[:, 0], Q[:, 1], Q[:, 2]; mn = np.ceil(Q.min(1)).astype(int).clip(0); mx = np.minimum(np.floor(Q.max(1)).astype(int), [mx_ - 1, my_ - 1]); den = (c[:, 0] - a[:, 0]) * (d[:, 1] - a[:, 1]) - (d[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]); sz = (mx - mn + 1).clip(0); cnt = sz.prod(1); cnt[np.abs(den) < 1e-9] = 0
     q = np.repeat(np.arange(len(Q)), cnt); k = np.arange(len(q)) - np.repeat(np.cumsum(cnt) - cnt, cnt); X = mn[q, 0] + k % sz[q, 0].clip(1); Y = mn[q, 1] + k // sz[q, 0].clip(1)
     w1 = ((X - a[q, 0]) * (d[q, 1] - a[q, 1]) - (d[q, 0] - a[q, 0]) * (Y - a[q, 1])) / den[q]; w2 = ((c[q, 0] - a[q, 0]) * (Y - a[q, 1]) - (X - a[q, 0]) * (c[q, 1] - a[q, 1])) / den[q]; ok = (w1 > -1e-3) & (w2 > -1e-3) & (w1 + w2 < 1.001); return q[ok], X[ok], Y[ok], np.stack([1 - w1 - w2, w1, w2], 1)[ok]
-vx, vy, vd = cam(best.x, P); q, X2, Y2, B = cells(np.stack([vx, vy], 1)[I], w, h); dp = (B * vd[I[q]]).sum(1); o = np.argsort(dp); Z = np.full((h, w), -9., np.float32); Z[Y2[o], X2[o]] = dp[o]; hit = Z > -9
+vx, vy, vd = cam(best, P); q, X2, Y2, B = cells(np.stack([vx, vy], 1)[I], w, h); dp = (B * vd[I[q]]).sum(1); o = np.argsort(dp); Z = np.full((h, w), -9., np.float32); Z[Y2[o], X2[o]] = dp[o]; hit = Z > -9
 tu = np.einsum('ij,ijk->ik', B, uv[I[q]]); tc = T[(tu[:, 1] * R).astype(int).clip(0, R - 1), (tu[:, 0] * R).astype(int).clip(0, R - 1)]; sh = np.zeros((h, w, 3), np.float32); sh[Y2[o], X2[o]] = tc[o]; seen = dep > cv2.erode(np.where(hit, Z, 9).astype(np.float32), np.ones((3, 3)))[yi, xi] - .012
 near = nd.distance_transform_edt(~hit, return_distances=False, return_indices=True); sh = sh[near[0], near[1]]; both = cv2.morphologyEx(hit.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)).astype(bool) & A
 yy, xx = np.mgrid[:h, :w]
@@ -79,7 +81,7 @@ def bring(boxes, M, whole):
     g = p > part; D2[g] = d[g]; part = np.maximum(part, p)
 for q, (cx, cy, kx, ky), all_ in PUT: bring([q], np.array([[1 / kx, 0, (q[0] + q[2]) / 2 - cx * K / kx], [0, 1 / ky, (q[1] + q[3]) / 2 - cy * K / ky]], np.float32), all_)
 def take(im): fx, fy = x.astype(np.float32), y.astype(np.float32); return np.concatenate([cv2.remap(im, fx[None, i:i + 30000], fy[None, i:i + 30000], cv2.INTER_LINEAR)[0] for i in range(0, len(fx), 30000)])
-edge = nd.distance_transform_edt(A).astype(np.float32) / (.006 * h); see = np.array([0, np.sin(best.x[4]), np.cos(best.x[4])]); f = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(((v - a) / (b - a)).clip(0, 1)); wt = f(NR @ see, .3, .62) * seen * f(take(edge), .5, 1.6) * take(part)
+edge = nd.distance_transform_edt(A).astype(np.float32) / (.006 * h); see = np.array([0, np.sin(best[4]), np.cos(best[4])]); f = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(((v - a) / (b - a)).clip(0, 1)); wt = f(NR @ see, .3, .62) * seen * f(take(edge), .5, 1.6) * take(part)
 for cx, cy, rx, ry, qx, qy in DAB:         # a place on the face (say a frown) takes the tone found at another place
     front = (S[:, 2] > .02) & seen; tone_ = np.median(col[front & (np.hypot(x / K - qx, y / K - qy) < 5)], 0); r = (np.abs((x / K - cx) / rx) ** 4 + np.abs((y / K - cy) / ry) ** 4) ** .25; on = f(1.12 - r, 0, .3) * front; col = col * (1 - on[:, None]) + tone_ * on[:, None]
 for kind, *par in WEAVE: col = weave(kind, [float(v) for v in par], S, col)

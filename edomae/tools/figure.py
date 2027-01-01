@@ -48,6 +48,13 @@ def weights(P, C, I, s):
     # an arm is what lies outside the line down the side of the body; blue cloth near it is the skirt
     (sx, sy), (ex, ey), (hx, hy) = J['arm'][:2], J['fore'][:2], J['hand'][:2]; ys, xs = zip(*s['side'])
     arm = (ax > np.interp(y, ys, xs)) & (y > ys[0]) & (y < sy + .08) & ~(blue & (ax < s.get('skirt', 0)))
+    if s.get('free'):       # up to the armpit, the sleeves hang apart from the body (tools/model/skin.py parted them): each piece of the surface there is all arm or all body
+        _, u = np.unique(np.round(P * 4e4).astype(np.int64), axis=0, return_inverse=True); u = u.ravel(); low = P[I][:, :, 1].max(1) < s['free']; q = u[I[low]]; piece = np.arange(u.max() + 1)
+        while True:
+            m = piece[q].min(1); new = piece.copy(); np.minimum.at(new, q.ravel(), m.repeat(3)); new = new[new]
+            if (new == piece).all(): break
+            piece = new
+        c = piece[u]; under = np.zeros(len(P), bool); under[I[low].ravel()] = True; out_ = np.bincount(c, (ax > np.interp(y, ys, xs)) & under, len(c) + 1) / np.bincount(c, under, len(c) + 1).clip(1); arm = np.where(under & (y > ys[0]), out_[c] > .5, arm)
     if s.get('hair'): arm &= ~((np.abs(C - s['hair']['is']).max(1) < s['hair']['near']) & (y > s['hair']['from']) & (ax < s['hair'].get('out', 9)))   # long hair over the shoulders stays with the body
     if s.get('behind'): arm &= ~((z < s['behind'][0]) & (y > s['behind'][1]) & (ax < s['behind'][2]))   # so does long hair down the back
     if s.get('along'):      # arms that hang rather than reach: elbow and wrist are told by the way down the arm, not by the way out

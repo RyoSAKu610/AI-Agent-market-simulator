@@ -56,7 +56,7 @@ export const SIGNS = {
 const HOLD = { tray: { r: [0.1, 1.07, 0.27], l: [0.06, 1.07, 0.3] }, chest: { r: [0.05, 1.12, 0.2], l: [0.04, 1.1, 0.22] }, read: { r: [0.13, 1.2, 0.27], l: [0.13, 1.2, 0.27], nod: 0.26 }, staff: { r: [0.24, 1.06, 0.2], up: true } };
 
 export class Person extends Body {
-    constructor(geo, wear) { super(geo, BONES[wear.form || 'person'](wear)); this.wear = wear; this.k = 0; this.H = { r: V(), l: V(), rq: 0, lq: 0 }; this.look = 0; this.nod = 0; this.breath = Math.random() * 6; this.yaw = 0; this.sheet = null; }
+    constructor(geo, wear) { super(geo, BONES[wear.form || 'person'](wear)); this.wear = wear; this.k = 0; this.H = { r: V(), l: V(), rq: 0, lq: 0 }; this.look = 0; this.nod = 0; this.breath = Math.random() * 6; this.yaw = 0; this.sheet = null; this.aim = /** @type {null | ((g: number[]) => number[])} */ (null); }
     /** the paper someone reads: it hangs between the hands */
     paper(tex) { const g = new T.PlaneGeometry(0.34, 0.25, 8, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * Math.cos(p.getX(i) * 9)); g.computeVertexNormals(); this.sheet = new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, side: T.DoubleSide, roughness: 0.95 })); this.sheet.castShadow = true; this.root.add(this.sheet); }
     /**
@@ -84,7 +84,7 @@ export class Person extends Body {
         // hands: where the talk, the errand, the prop or the walk sends them
         const near = p.near === 6 ? 'l' : 'r'; for (const [side, i, sg] of /** @type {[string, number, number][]} */ ([['r', 3, -1], ['l', 6, 1]])) {
             const o = J[i], s = side === 'r' ? 0 : 0.5, sw = Math.cos((p.phase + s) * 6.2832) * amp * (W.garment === 'robe' ? 0.1 : 0.17); let T3 = [Math.abs(J[i + 2][0]) - (W.garment === 'robe' ? 0.03 : 0.075) - 0.01 * amp, J[i + 2][1] + 0.03 * amp + 0.05 * Math.abs(sw), J[i + 2][2] + 0.02 + sw];
-            const mix = (g, w) => { if (w > 0.001) T3 = T3.map((v, k) => lerp(v, g[k], w)); }, holdSide = side === 'l' ? 'r' : 'l';           // the prop is in bones 6–8: that hand is 'r' in the tables
+            const mix = (g, w) => { if (w > 0.001) { if (this.aim) g = this.aim(g); T3 = T3.map((v, k) => lerp(v, g[k], w)); } }, holdSide = side === 'l' ? 'r' : 'l';           // the prop is in bones 6–8: that hand is 'r' in the tables
             if (H && H[holdSide]) mix(H[holdSide], 1); if (W.prop === 'lantern' && side === 'l') mix([0.16, 1.1, 0.24], 0.85); if (p.umb && side === 'l') mix([0.14, 1.24, 0.2], p.umb);
             if (S && S[holdSide]) mix(S[holdSide], sk); if (p.chin && side === near) mix([0.03, 1.31, 0.17], p.chin); if (p.reach && side === near) mix([0.12, 1.14, 0.46], p.reach);
             const h = p.hands; if (h) { if (side === near) mix([0.13, h.near[1], h.near[0]], h.wn); else mix([0.13, h.far[1], h.far[0]], h.wf); }

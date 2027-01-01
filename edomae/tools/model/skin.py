@@ -1,9 +1,11 @@
 """4. The result of body.py -> one closed skin of few triangles with one picture on it, as a GLB (feet on 0, 1.75 tall, facing +z).
 
-  python skin.py <out of body.py> <three's meshopt_simplifier.module.js> <out.glb> [40000 triangles] [2048 picture] [plug:x0,x1,y0,y1,side] [deep:.9]
+  python skin.py <out of body.py> <three's meshopt_simplifier.module.js> <out.glb> [40000 triangles] [2048 picture] [plug:x0,x1,y0,y1,side] [arms:y0,x0,y1,x1] [keep:x0,x1,y0,y1,z0,z1] [deep:.9]
 
 Clothes are open at the hem and the sleeve, so what is inside is found by looking round, not by pouring. `plug` closes a hole
-in flat cloth (metres; side 1 the front, -1 the back). Needs numpy, scipy, scikit-image, Pillow, xatlas and node.
+in flat cloth (metres; side 1 the front, -1 the back). `arms` parts sleeves that grew together with the body, from y0 up
+to the armpit y1, where the body is x0..x1 wide to either side; `free` in figures.json then tells them apart; what lies in a `keep` box
+is never arm. Needs numpy, scipy, scikit-image, Pillow, xatlas and node.
 """
 import sys, io, json, struct, subprocess, tempfile, time, numpy as np, xatlas
 from pathlib import Path
@@ -12,7 +14,8 @@ from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
-DEEP = float(next((q[5:] for q in sys.argv if q.startswith('deep:')), .9)); sys.argv = [q for q in sys.argv if not q.startswith('deep:')]; PLUG = [[float(v) for v in q[5:].split(',')] for q in sys.argv if q.startswith('plug:')]; sys.argv = [q for q in sys.argv if not q.startswith('plug:')]; src, LIB, out = sys.argv[1:4]; TOOL = str(Path(__file__).resolve().parent.parent / 'simplify.mjs'); TRIS, R = [int(v) for v in (sys.argv[4:6] + ['40000', '2048'][len(sys.argv[4:6]):])]; t0 = time.time(); say = lambda *a: print(f'{time.time()-t0:5.0f}s', *a, flush=True)
+from skimage.segmentation import watershed
+DEEP = float(next((q[5:] for q in sys.argv if q.startswith('deep:')), .9)); sys.argv = [q for q in sys.argv if not q.startswith('deep:')]; ARMS, KEEP = [[[float(v) for v in q[5:].split(',')] for q in sys.argv if q.startswith(w_)] for w_ in ('arms:', 'keep:')]; PLUG = [[float(v) for v in q[5:].split(',')] for q in sys.argv if q.startswith('plug:')]; sys.argv = [q for q in sys.argv if not q.startswith(('plug:', 'arms:', 'keep:'))]; src, LIB, out = sys.argv[1:4]; TOOL = str(Path(__file__).resolve().parent.parent / 'simplify.mjs'); TRIS, R = [int(v) for v in (sys.argv[4:6] + ['40000', '2048'][len(sys.argv[4:6]):])]; t0 = time.time(); say = lambda *a: print(f'{time.time()-t0:5.0f}s', *a, flush=True)
 m = np.load(src + '.mesh.npz'); x = np.load(src + '.vox.npz'); G = 1024; V0 = (m['v'] + .5) * G; F0 = m['f'].astype(np.int64); vox = x['xyz'].astype(np.int64); rgb = x['rgb'].astype(np.float32); say('surface', len(V0), len(F0), 'voxels', len(vox))
 # ---- what is inside: air that meets the figure whichever way it looks (a sleeve or a hem is open, so a flood would run in)
 lo = (vox.min(0) - 8) // 2 * 2; n = (vox.max(0) + 10 - lo) // 2 * 2; wall = np.zeros(n, bool); wall[tuple((vox - lo).T)] = True; ball = nd.generate_binary_structure(3, 1)
@@ -35,6 +38,12 @@ lab, k = nd.label(inside); size = np.bincount(lab.ravel()); size[0] = 0; inside 
 up = lambda a: a.repeat(2, 0).repeat(2, 1).repeat(2, 2); inside = nd.binary_dilation(up(inside), ball, iterations=3, mask=~wall & up(half) | up(inside)); solid = wall | inside; del half, inside, wall
 solid = nd.binary_closing(solid, ball, iterations=2) | solid; air, k = nd.label(~solid); solid = air != air[0, 0, 0]; del air
 lab, k = nd.label(solid, np.ones((3, 3, 3))); size = np.bincount(lab.ravel()); size[0] = 0; keep = size > .002 * size.sum(); solid = keep[lab]; del lab; say('solid', round(solid.mean(), 3), 'pieces', k, 'kept', int(keep.sum()))
+for y0, x0, y1, x1 in ARMS:               # sleeves that grew together with the body between y0 and the armpit y1, where the body is x0..x1 wide to either side (metres): the thick of the body is the body, what hangs on to the arms is arm, and the two are parted
+    k_, cx_, z0 = (vox[:, 2].max() - vox[:, 2].min()) / 3.5, ((vox[:, 0].min() + vox[:, 0].max()) / 2 - lo[0]) / 2, (vox[:, 2].min() - lo[2]) / 2; a0, a1 = int(z0 + y0 * k_), int(z0 + y1 * k_); h_ = solid[:, :, 2 * a0:2 * a1]; h_ = h_.reshape(h_.shape[0] // 2, 2, h_.shape[1] // 2, 2, a1 - a0, 2).any((1, 3, 5))      # at half size
+    ax_ = np.abs(np.arange(len(h_)) + .5 - cx_)[:, None, None]; wide = np.linspace(x0, x1, a1 - a0) * k_; core = (nd.distance_transform_edt(h_) > .014 * k_) & (ax_ < wide - .012 * k_); body = h_ & (nd.distance_transform_edt(~core) < .017 * k_); rest = h_ & ~body
+    for b0, b1, c0, c1, d0, d1 in KEEP:   # a thing worn at the hip that touches the sleeve stays with the body (metres: x, height, forward)
+        dm = np.median(vox[:, 1]) / 2 - lo[1] / 2; u = [slice(max(0, int(v)), max(0, int(w) + 1)) for v, w in ((cx_ + b0 * k_, cx_ + b1 * k_), (dm - d1 * k_, dm - d0 * k_), (z0 + c0 * k_ - a0, z0 + c1 * k_ - a0))]; body[tuple(u)] = h_[tuple(u)]; rest = h_ & ~body
+    who = watershed(np.zeros(h_.shape, np.uint8), np.where(rest & (ax_ > wide + .03 * k_), 2, np.where(rest & (ax_ < .1 * k_), 1, 0)), mask=rest); body |= who == 1; cut = nd.binary_dilation(body, ball) & nd.binary_dilation(who == 2, ball) & h_; say('arms parted:', int(cut.sum()), 'cells between'); solid[:, :, 2 * a0:2 * a1] &= ~cut.repeat(2, 0).repeat(2, 1).repeat(2, 2); del h_, core, body, rest, who, cut
 V, F, _, _ = marching_cubes(nd.gaussian_filter(solid.astype(np.float32), .9), .5); V = V + lo + .5; del solid; F = F[:, ::-1].astype(np.int64)
 # ---- back onto the surface TRELLIS made, where that is close
 def normals(V, F): fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.stack([np.bincount(F.ravel(), np.repeat(fn[:, c], 3), len(V)) for c in range(3)], 1); return N / np.linalg.norm(N, axis=1)[:, None].clip(1e-12)
@@ -60,7 +69,7 @@ P = np.einsum('ij,ijk->ik', W, V[vi]); Q = np.einsum('ij,ijk->ik', W, N[vi]); Q 
 s = V0[tree.query(P + 1. * Q, workers=-1)[1]]; along = ((s - P) * Q).sum(1); P2 = P + Q * along.clip(-3, 3)[:, None]; d, i = cKDTree(vox + .5).query(P2, k=8, workers=-1); w = np.exp(-(d / .62) ** 2) + 1e-9; col = (rgb[i] * w[..., None]).sum(1) / w.sum(1)[:, None]; say('coloured', len(P), 'spots; typical distance', round(float(np.median(d[:, 0])), 2))
 tex = np.zeros((R, R, 3), np.uint8); tex[Y, X] = col.round().clip(0, 255); hole = np.ones((R, R), bool); hole[Y, X] = False; im = nd.distance_transform_edt(hole, return_indices=True, return_distances=False); tex = tex[im[0], im[1]]
 # ---- z up, facing -y  ->  y up, facing +z
-turn = lambda A: np.stack([A[:, 0], A[:, 2], -A[:, 1]], 1); V, N = turn(V), turn(N); lo, hi = V.min(0), V.max(0); mid = [np.median(V[:, 0]), lo[1], np.median(V[:, 2])]; V = (V - mid) * 1.75 / (hi[1] - lo[1])
+turn = lambda A: np.stack([A[:, 0], A[:, 2], -A[:, 1]], 1); V, N = turn(V), turn(N); lo, hi = V.min(0), V.max(0); mid = [(lo[0] + hi[0]) / 2, lo[1], np.median(V[:, 2])]; V = (V - mid) * 1.75 / (hi[1] - lo[1])
 buf = io.BytesIO(); Image.fromarray(tex).save(buf, 'PNG'); img = buf.getvalue(); parts = [V[vm].astype('<f4').tobytes(), N[vm].astype('<f4').tobytes(), uv.astype('<f4').tobytes(), idx.astype('<u4').tobytes(), img + b'\0' * (-len(img) % 4)]; off = np.cumsum([0] + [len(p) for p in parts]).tolist(); n = len(vm); p = V[vm]
 acc = lambda i, t, c, y, **k: {'bufferView': i, 'componentType': t, 'count': c, 'type': y, **k}
 J = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1, 'TEXCOORD_0': 2}, 'indices': 3, 'material': 0}]}], 'materials': [{'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0, 'roughnessFactor': 1}}], 'textures': [{'source': 0}], 'images': [{'bufferView': 4, 'mimeType': 'image/png'}], 'buffers': [{'byteLength': off[-1]}],

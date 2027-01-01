@@ -4,7 +4,8 @@
 
 import { T, AIR, clamp, smooth } from './yard.js';
 import { Body, Person } from './folk.js';
-import { readFigure } from './figfile.js';
+import { aimOn, readFigure } from './figfile.js';
+import { BONES } from './forms.js';
 import { fetchAll } from './fetch.js';
 import { createShelf, weight } from './shelf.js';
 
@@ -41,7 +42,7 @@ function paint(map, own) {
 const q = new T.Quaternion(), q2 = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3();
 export class Figure extends Body {
     constructor(f, wear) {
-        super(f.geo, f.bones); stock.use(f); this.model = f; this.wear = { sig: wear.sig, garment: 'short' }; Object.assign(this, { look: 0, nod: 0, breath: Math.random() * 6, spin: 0, sheet: null, H: { r: new T.Vector3(), l: new T.Vector3() } });
+        super(f.geo, f.bones); stock.use(f); this.model = f; this.wear = { sig: wear.sig, garment: 'short' }; Object.assign(this, { look: 0, nod: 0, breath: Math.random() * 6, spin: 0, sheet: null, aim: aimOn(BONES.person({}), f.bones), H: { r: new T.Vector3(), l: new T.Vector3() } });
         this.sleeves = f.bones.length > 15 ? [[15, 4, -1], [16, 7, 1]].map(([bone, fore, side]) => ({ bone, fore, side, a: 0, v: 0, z: null })) : [];
         // the joints it was modelled on hold the arms out; standing, the hands hang and the feet come together
         this.J = f.bones.map(b => b.slice()); const [hx, hy, hz] = f.rest.hand; this.J[5] = [-hx, hy, hz, 4]; this.J[8] = [hx, hy, hz, 7]; this.J[11][0] = -f.rest.foot; this.J[14][0] = f.rest.foot;

@@ -20,3 +20,12 @@ export function readFigure(bytes) {
     const idx = new Uint16Array(M); let top = 0; for (let i = 0; i < M; i++) { const c = b[o + i] | (b[o + M + i] << 8); if (c > top || top - c >= V) wrong(`${h.id}: corner ${i} is no vertex`); idx[i] = top - c; if (c === 0) top++; } // each corner: how far back from the newest vertex
     return { id: h.id, bones: h.bones, rest: h.rest, pos, nor, uv, bone, wt, idx };
 }
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/**
+ * Gestures say where a hand goes ([out, up, fore], metres) on the body they were written for (`usual`: its joints). On a body with
+ * other shoulders and arms the same gesture goes as far from the shoulder as its own arm is long. → the place on that body
+ */
+export function aimOn(usual, own) {
+    const s = usual[6], o = own[6], k = (far(own[7], o) + far(own[8], own[7])) / (far(usual[7], s) + far(usual[8], usual[7]));
+    return ([x, y, z]) => [x * o[0] / s[0], o[1] + (y - s[1]) * k, o[2] + (z - s[2]) * k];
+}

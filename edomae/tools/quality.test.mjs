@@ -75,6 +75,24 @@ check('every point of a modelled body knows which way it faces', async () => {  
     const { readFigure } = await open('solid/figfile.js'), { FIGURES } = await open('solid/wardrobe.js');
     for (const id of FIGURES) for (const name of [id, `${id}.lite`]) { const { nor } = readFigure(gunzipSync(readFileSync(new URL(`../figures/${name}.fig`, import.meta.url)))); let lost = 0; for (let i = 0; i < nor.length; i += 3) if (Math.hypot(nor[i], nor[i + 1], nor[i + 2]) < 60) lost++; assert.equal(lost, 0, `${name}: points facing nowhere`); }
 });
+check('a sleeve hangs from the arm, not from the skirt', async () => {      // grown together under the arm, Lira's whole skirt went up with her sleeves when she sang
+    const { readFigure } = await open('solid/figfile.js'), plan = JSON.parse(text('tools/figures.json')); let seen = 0;
+    for (const [id, { free, scale }] of Object.entries(plan)) if (free) {
+        seen++; const f = readFigure(gunzipSync(readFileSync(new URL(`../figures/${id}.fig`, import.meta.url)))), n = f.pos.length / 3, top = (free - 0.01) * scale, same = new Map(), up = new Int32Array(n), of = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+        for (let i = 0; i < n; i++) { const key = `${f.pos[i * 3]},${f.pos[i * 3 + 1]},${f.pos[i * 3 + 2]}`; up[i] = same.get(key) ?? i; if (up[i] === i) same.set(key, i); }
+        for (let t = 0; t < f.idx.length; t += 3) { const c = [f.idx[t], f.idx[t + 1], f.idx[t + 2]]; if (c.every(i => f.pos[i * 3 + 1] < top)) { up[of(c[1])] = of(c[0]); up[of(c[2])] = of(c[0]); } }
+        const arm = new Map(), all = new Map(); for (let i = 0; i < n; i++) if (f.pos[i * 3 + 1] < top - 0.06) { let w = 0; for (let k = 0; k < 4; k++) { const b = f.bone[i * 4 + k]; if ((b > 2 && b < 9) || b > 14) w += f.wt[i * 4 + k] / 255; } const p = of(i); all.set(p, (all.get(p) || 0) + 1); arm.set(p, (arm.get(p) || 0) + w); }
+        const big = [...all].filter(([, m]) => m > 300).map(([p, m]) => arm.get(p) / m); assert.equal(big.filter(v => v > 0.9).length, 2, `${id}: two arms, ${big.map(v => v.toFixed(2))}`); assert.equal(big.filter(v => v < 0.1).length, big.length - 2, `${id}: the rest is body, ${big.map(v => v.toFixed(2))}`);
+    }
+    assert.ok(seen >= 7);
+});
+check('a gesture fits every body', async () => {      // meant for one height of shoulder, an umbrella was once held up by the elbow
+    const { aimOn, readFigure } = await open('solid/figfile.js'), { BONES } = await open('solid/forms.js'), { FIGURES } = await open('solid/wardrobe.js'), usual = BONES.person({}), long = J => Math.hypot(...[0, 1, 2].map(k => J[7][k] - J[6][k])) + Math.hypot(...[0, 1, 2].map(k => J[8][k] - J[7][k]));
+    for (const g of [[0.14, 1.24, 0.2], [0.03, 1.31, 0.17], [0.12, 1.14, 0.46], [0.2, 1.78, 0.3]]) {
+        aimOn(usual, usual)(g).forEach((v, k) => assert.ok(Math.abs(v - g[k]) < 1e-9, 'the usual body is left alone'));
+        for (const id of FIGURES) { const J = readFigure(gunzipSync(readFileSync(new URL(`../figures/${id}.fig`, import.meta.url)))).bones, to = aimOn(usual, J)(g); assert.equal(Math.sign(to[1] - J[6][1]), Math.sign(g[1] - usual[6][1]), `${id}: above or below the shoulder, as meant`); const share = (to[1] - J[6][1]) / long(J), meant = (g[1] - usual[6][1]) / long(usual); assert.ok(Math.abs(share - meant) < 1e-6, `${id}: ${share} for ${meant}`); }
+    }
+});
 check('a modelled body asks again for its surface as well as its shape', () => { const s = text('js/solid/figure.js'); assert.match(s, /fetchAll\(at\(`\$\{id\}\.webp`\)/); assert.ok(!/[^.\w]fetch\(/.test(s), 'every request goes through fetch.js'); });
 
 // ---------------------------------------------------------------- journeys
